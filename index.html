@@ -495,6 +495,10 @@ tr:hover td { background: rgba(0,0,0,0.02); }
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/><path d="M12 7.2l.9 1.9 2.1.3-1.5 1.4.4 2.1-1.9-1-1.9 1 .4-2.1L9 9.4l2.1-.3z"/></svg>
       Avaliações
     </button>
+    <button class="nav-item" onclick="showTab('chat',this)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 11.5a8.4 8.4 0 01-9 8.4 9 9 0 01-3.9-.9L3 20l1.1-4.2A8.4 8.4 0 1121 11.5z"/><line x1="8" y1="10" x2="16" y2="10"/><line x1="8" y1="13.5" x2="13" y2="13.5"/></svg>
+      Chat
+    </button>
   </nav>
   <div class="conn-badge" style="flex-direction:column;align-items:flex-start;gap:4px">
     <div style="display:flex;align-items:center;gap:6px">
@@ -1222,6 +1226,29 @@ tr:hover td { background: rgba(0,0,0,0.02); }
   <div id="av-lista"></div>
 </section>
 
+<section id="tab-chat" class="section">
+  <div class="page-header">
+    <div><div class="page-title">💬 Chat Shopee</div><div class="page-sub">Boas-vindas para quem abre o chat pelo anúncio e respostas da IA para dúvidas simples. Troca, devolução, defeito e atraso sempre esperam você.</div></div>
+  </div>
+
+  <div class="cards" id="ch-cards" style="margin-bottom:1rem"></div>
+
+  <div class="panel" id="ch-senha-panel" style="display:none;margin-bottom:1rem;background:var(--yellow-bg,#fef3c7);border-color:rgba(217,119,6,0.3)">
+    <div class="panel-title" style="margin-bottom:6px">🔒 Senha de aprovação</div>
+    <div style="font-size:12.5px;color:#92400e;margin-bottom:10px">É a mesma senha das Avaliações. As mensagens dos clientes só aparecem depois da senha.</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+      <input type="password" id="ch-senha-input" placeholder="Senha de aprovação" autocomplete="new-password" style="max-width:260px;padding:8px 10px;border:1px solid var(--border2);border-radius:8px;background:var(--bg);color:var(--text);font-family:inherit;font-size:13px" onkeydown="if(event.key==='Enter')chSalvarSenha()">
+      <button class="btn btn-primary btn-sm" style="width:auto;margin-top:0" onclick="chSalvarSenha()">Confirmar</button>
+    </div>
+  </div>
+
+  <div class="panel" id="ch-config" style="margin-bottom:1rem;display:none"></div>
+
+  <div class="filters" id="ch-filtros"></div>
+  <div id="ch-lista-info" style="font-size:11.5px;color:var(--text2);margin-bottom:8px"></div>
+  <div id="ch-lista"></div>
+</section>
+
 </main>
 </div>
 
@@ -1279,6 +1306,7 @@ function showTab(id, btn) {
   if (id === 'precificacao') loadPrecConfig();
   if (id === 'lucroproduto') lpLoad();
   if (id === 'avaliacoes') avLoad();
+  if (id === 'chat') chLoad();
 }
 
 function updateCats() {
@@ -3250,6 +3278,221 @@ async function avToggleAuto() {
   toast(d.auto_ativo ? 'Automático ligado.' : 'Automático desligado.');
   if (typeof registrarLog === 'function') registrarLog('Avaliações', d.auto_ativo ? 'Automático ligado' : 'Automático desligado');
   avRenderTopo();
+}
+
+// ===================== CHAT SHOPEE =====================
+const CH_FN_URL = SUPABASE_URL + '/functions/v1/shopee-chat';
+let chStatus = null, chFiltro = 'aguardando_aprovacao', chLinhas = [], chOcupado = false, chNomes = null;
+const CH_FILTROS = [
+  { id: 'aguardando_aprovacao', label: 'Para aprovar' },
+  { id: 'simulada', label: 'Simuladas (iria enviar)' },
+  { id: 'enviada', label: 'Enviadas' },
+  { id: 'respondida_pela_equipe', label: 'Equipe respondeu' },
+  { id: 'erro', label: 'Com erro' },
+  { id: 'ignorada', label: 'Ignoradas' },
+];
+const CH_MODOS = {
+  simulacao: { txt: 'Simulação', badge: 'badge-gray', desc: 'escreve as respostas, mas não envia nada' },
+  ativo: { txt: 'Ligado', badge: 'badge-green', desc: 'envia sozinho as boas-vindas e as respostas simples' },
+  desligado: { txt: 'Desligado', badge: 'badge-red', desc: 'não faz nada' },
+};
+
+async function chChamar(body) {
+  const pin = sessionStorage.getItem('bpr_av_pin');
+  if (!pin) { document.getElementById('ch-senha-panel').style.display = 'block'; return null; }
+  body.pin = pin;
+  try {
+    const r = await fetch(CH_FN_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + SUPABASE_KEY, 'apikey': SUPABASE_KEY },
+      body: JSON.stringify(body),
+    });
+    const d = await r.json();
+    if (d && d.auth === false) {
+      sessionStorage.removeItem('bpr_av_pin');
+      const msgs = { senha_incorreta: 'Senha de aprovação incorreta.', bloqueado_temporariamente: 'Muitas tentativas erradas. Tente de novo em 15 minutos.', senha_nao_definida: 'Crie a senha na aba Avaliações primeiro.' };
+      toast(msgs[d.motivo] || 'Digite a senha de aprovação.', 'error');
+      document.getElementById('ch-senha-panel').style.display = 'block';
+      return null;
+    }
+    if (d && d.error && d.ok === undefined) { toast('Erro: ' + d.error, 'error'); return null; }
+    return d;
+  } catch (e) { toast('Erro de conexão: ' + e.message, 'error'); return null; }
+}
+
+async function chSalvarSenha() {
+  const inp = document.getElementById('ch-senha-input');
+  const pin = (inp.value || '').trim();
+  if (!pin) return;
+  sessionStorage.setItem('bpr_av_pin', pin);
+  inp.value = '';
+  document.getElementById('ch-senha-panel').style.display = 'none';
+  chLoad();
+}
+
+function chNomeProduto(id) {
+  if (!id) return '';
+  const n = (chNomes && chNomes[String(id)]) || '';
+  return n ? (n.length > 70 ? n.slice(0, 70) + '…' : n) : ('Produto ' + id);
+}
+
+async function chLoad() {
+  if (!document.getElementById('tab-chat')) return;
+  document.getElementById('ch-cards').innerHTML = '<div class="loading">Carregando...</div>';
+  if (!chNomes) {
+    const { data: itens } = await sb.from('shopee_itens').select('item_id,item_name');
+    chNomes = {};
+    (itens || []).forEach(function (i) { chNomes[String(i.item_id)] = i.item_name || ''; });
+  }
+  const st = await chChamar({ action: 'status' });
+  if (!st || !st.ok) { document.getElementById('ch-cards').innerHTML = ''; return; }
+  chStatus = st;
+  chRenderTopo();
+  chRenderConfig();
+  await chCarregarLista();
+}
+
+function chRenderTopo() {
+  const c = (chStatus && chStatus.contagens) || {};
+  const card = function (l, v, cor, sub) { return '<div class="card"><div class="card-label">' + l + '</div><div class="card-value" style="color:' + cor + '">' + v + '</div><div class="card-sub">' + sub + '</div></div>'; };
+  document.getElementById('ch-cards').innerHTML =
+    card('Para aprovar', c.aguardando_aprovacao || 0, (c.aguardando_aprovacao || 0) > 0 ? 'var(--red)' : 'var(--text)', 'esperando você') +
+    card('Simuladas', c.simulada || 0, 'var(--text)', 'teriam sido enviadas') +
+    card('Enviadas', c.enviada || 0, 'var(--green)', 'pelo sistema') +
+    card('Equipe respondeu', c.respondida_pela_equipe || 0, 'var(--text)', 'antes do sistema') +
+    card('Com erro', c.erro || 0, (c.erro || 0) > 0 ? 'var(--red)' : 'var(--text)', 'falha ao enviar');
+  document.getElementById('ch-filtros').innerHTML = CH_FILTROS.map(function (f) {
+    return '<button class="filt' + (f.id === chFiltro ? ' active' : '') + '" onclick="chSetFiltro(\'' + f.id + '\')">' + f.label + ' (' + (c[f.id] || 0) + ')</button>';
+  }).join('');
+}
+
+function chRenderConfig() {
+  const cfg = (chStatus && chStatus.config) || {};
+  const m = CH_MODOS[cfg.modo] || CH_MODOS.simulacao;
+  let h = '<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center">';
+  h += '<div style="font-size:13px"><b>Modo:</b> <span class="badge ' + m.badge + '">' + m.txt + '</span> <span style="color:var(--text2);font-size:12px">' + m.desc + '</span></div>';
+  h += '<div style="display:flex;gap:6px;flex-wrap:wrap">';
+  ['simulacao', 'ativo', 'desligado'].forEach(function (k) {
+    if (k !== cfg.modo) h += '<button class="btn ' + (k === 'ativo' ? 'btn-primary' : 'btn-ghost') + ' btn-sm" style="width:auto;margin-top:0" onclick="chSetModo(\'' + k + '\')">' + (k === 'ativo' ? '▶️ Ligar envio' : k === 'simulacao' ? '🧪 Voltar para simulação' : '⏸️ Desligar') + '</button>';
+  });
+  h += '</div></div>';
+  h += '<details style="margin-top:10px"><summary style="cursor:pointer;font-size:12.5px;color:var(--text2)">Mensagens fixas</summary>';
+  h += '<div style="margin-top:10px;font-size:12.5px"><label><input type="checkbox" id="ch-bv-ativa"' + (cfg.boas_vindas_ativa !== false ? ' checked' : '') + '> <b>Boas-vindas</b>: quando o cliente abre o chat pelo anúncio e não escreve nada</label></div>';
+  h += '<textarea id="ch-bv-texto" rows="2" maxlength="500" style="' + AV_TXT_STYLE + ';margin-top:6px">' + avEsc(cfg.boas_vindas_texto || '') + '</textarea>';
+  h += '<div style="margin-top:10px;font-size:12.5px"><label><input type="checkbox" id="ch-ac-ativo"' + (cfg.acolhimento_ativo !== false ? ' checked' : '') + '> <b>Acolhimento</b>: enviado na hora quando a pergunta fica esperando você aprovar</label></div>';
+  h += '<textarea id="ch-ac-texto" rows="2" maxlength="500" style="' + AV_TXT_STYLE + ';margin-top:6px">' + avEsc(cfg.acolhimento_texto || '') + '</textarea>';
+  h += '<div style="margin-top:10px;font-size:12.5px"><label><input type="checkbox" id="ch-ia-ativa"' + (cfg.ia_ativa !== false ? ' checked' : '') + '> <b>IA</b> escreve as respostas das perguntas</label></div>';
+  h += '<button class="btn btn-ghost btn-sm" style="width:auto;margin-top:10px" onclick="chSalvarConfig()">Salvar mensagens</button>';
+  h += '</details>';
+  const el = document.getElementById('ch-config');
+  el.innerHTML = h; el.style.display = 'block';
+}
+
+async function chSetModo(modo) {
+  if (bloquearSeNaoAdmin()) return;
+  const msgs = {
+    ativo: 'Ligar o envio do chat?\n\nA cada 5 minutos o sistema vai enviar sozinho as boas-vindas e as respostas simples da IA. Troca, devolução, defeito, atraso e dúvidas que a IA não souber continuam esperando você (o cliente recebe só a mensagem de acolhimento).',
+    simulacao: 'Voltar para simulação? O sistema continua escrevendo as respostas, mas não envia nada.',
+    desligado: 'Desligar o chat automático? Nada mais será lido nem enviado.',
+  };
+  if (!confirm(msgs[modo])) return;
+  const d = await chChamar({ action: 'salvar_config', modo: modo });
+  if (!d || !d.ok) { if (d && d.error) toast(d.error, 'error'); return; }
+  chStatus.config = d.config;
+  toast('Modo: ' + CH_MODOS[modo].txt);
+  if (typeof registrarLog === 'function') registrarLog('Chat', 'Modo do chat: ' + CH_MODOS[modo].txt);
+  chRenderConfig();
+}
+
+async function chSalvarConfig() {
+  if (bloquearSeNaoAdmin()) return;
+  const d = await chChamar({
+    action: 'salvar_config',
+    boas_vindas_ativa: document.getElementById('ch-bv-ativa').checked,
+    acolhimento_ativo: document.getElementById('ch-ac-ativo').checked,
+    ia_ativa: document.getElementById('ch-ia-ativa').checked,
+    boas_vindas_texto: document.getElementById('ch-bv-texto').value,
+    acolhimento_texto: document.getElementById('ch-ac-texto').value,
+  });
+  if (!d) return;
+  if (!d.ok) { toast(d.error || 'Não foi possível salvar.', 'error'); return; }
+  chStatus.config = d.config;
+  toast('Mensagens salvas.');
+  chRenderConfig();
+}
+
+function chSetFiltro(f) { chFiltro = f; chRenderTopo(); chCarregarLista(); }
+
+async function chCarregarLista() {
+  const el = document.getElementById('ch-lista');
+  el.innerHTML = '<div class="loading">Carregando...</div>';
+  const d = await chChamar({ action: 'listar', status: chFiltro });
+  if (!d || !d.ok) { el.innerHTML = ''; return; }
+  chLinhas = d.linhas || [];
+  document.getElementById('ch-lista-info').textContent = chLinhas.length >= 100 ? 'Mostrando as 100 mais recentes.' : '';
+  if (!chLinhas.length) { el.innerHTML = '<div class="panel" style="text-align:center;color:var(--text2);font-size:13px">Nada por aqui. 🎉</div>'; return; }
+  el.innerHTML = chLinhas.map(chRenderLinha).join('');
+}
+
+function chRenderLinha(a) {
+  const id = a.id;
+  const badges = [];
+  badges.push('<span class="badge badge-gray">' + (a.tipo === 'boas_vindas' ? '👋 boas-vindas' : '🤖 IA') + '</span>');
+  if (a.acolhimento_em) badges.push('<span class="badge badge-gray">acolhimento enviado</span>');
+  if (a.origem_rascunho === 'manual') badges.push('<span class="badge badge-gray">editada à mão</span>');
+  let h = '<div class="panel" style="margin-bottom:10px">';
+  h += '<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center">';
+  h += '<div style="font-size:12px;color:var(--text2)">' + avData(a.ultima_msg_em) + ' · ' + avEsc(a.buyer_nome || 'cliente') + (a.order_sn ? ' · pedido ' + avEsc(a.order_sn) : '') + '</div>';
+  h += '<div style="display:flex;gap:4px;flex-wrap:wrap">' + badges.join('') + '</div></div>';
+  if (a.item_id) h += '<div style="font-size:11.5px;color:var(--text2);margin-top:4px">' + avEsc(chNomeProduto(a.item_id)) + '</div>';
+  h += '<div style="margin:8px 0 6px;font-size:13.5px;white-space:pre-wrap;line-height:1.45">' + avEsc(a.pergunta || '') + '</div>';
+  if (Array.isArray(a.historico) && a.historico.length > 1) {
+    h += '<details style="margin-bottom:8px"><summary style="cursor:pointer;font-size:11.5px;color:var(--text2)">Ver conversa</summary><div style="margin-top:6px;font-size:12.5px;line-height:1.5">';
+    a.historico.forEach(function (m) { h += '<div style="margin-bottom:4px"><b style="color:' + (m.de === 'cliente' ? 'var(--text)' : 'var(--text2)') + '">' + avEsc(m.de) + ':</b> ' + avEsc(m.texto) + '</div>'; });
+    h += '</div></details>';
+  }
+  if (a.motivo && a.status === 'aguardando_aprovacao') h += '<div style="font-size:11.5px;color:#92400e;background:var(--yellow-bg,#fef3c7);border-radius:6px;padding:5px 8px;margin-bottom:8px">Por que precisa de você: ' + avEsc(a.motivo) + '</div>';
+  if (a.erro && a.status !== 'enviada') h += '<div style="font-size:11.5px;color:var(--red);background:var(--red-bg);border-radius:6px;padding:5px 8px;margin-bottom:8px">Erro: ' + avEsc(a.erro) + '</div>';
+
+  if (a.status === 'enviada') {
+    h += '<div style="font-size:11px;color:var(--text2);margin-bottom:4px">Enviada em ' + avData(a.enviada_em) + '</div>';
+    h += '<div style="font-size:13px;white-space:pre-wrap;background:var(--green-bg);border-radius:8px;padding:8px 10px">' + avEsc(a.texto_enviado || '') + '</div>';
+  } else if (a.status === 'respondida_pela_equipe' || a.status === 'ignorada') {
+    if (a.rascunho) h += '<div style="font-size:11px;color:var(--text2);margin-bottom:4px">Rascunho que a IA tinha escrito:</div><div style="font-size:13px;white-space:pre-wrap;color:var(--text2)">' + avEsc(a.rascunho) + '</div>';
+  } else {
+    if (a.status === 'simulada') h += '<div style="font-size:11px;color:var(--text2);margin-bottom:4px">No modo ligado, esta mensagem teria sido enviada sozinha:</div>';
+    h += '<textarea id="ch-txt-' + id + '" rows="3" maxlength="1000" style="' + AV_TXT_STYLE + '">' + avEsc(a.rascunho || '') + '</textarea>';
+    h += '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">';
+    h += '<button class="btn btn-primary btn-sm" style="width:auto;margin-top:0" onclick="chEnviar(' + id + ')">📨 Enviar ao cliente</button>';
+    h += '<button class="btn btn-ghost btn-sm" style="width:auto" onclick="chIgnorar(' + id + ')">Ignorar</button>';
+    h += '</div>';
+  }
+  return h + '</div>';
+}
+
+async function chEnviar(id) {
+  if (bloquearSeNaoAdmin()) return;
+  if (chOcupado) return;
+  const ta = document.getElementById('ch-txt-' + id);
+  const texto = ta ? ta.value.trim() : '';
+  if (!texto) { toast('Escreva a mensagem antes de enviar.', 'error'); return; }
+  if (!confirm('Enviar esta mensagem para o cliente no chat da Shopee?')) return;
+  chOcupado = true;
+  const d = await chChamar({ action: 'enviar', id: id, texto: texto });
+  chOcupado = false;
+  if (!d) return;
+  if (!d.ok) { toast('Não enviou: ' + (d.error || 'erro'), 'error'); return; }
+  toast('Mensagem enviada.');
+  if (typeof registrarLog === 'function') registrarLog('Chat', 'Mensagem enviada no chat (registro ' + id + ')');
+  chLoad();
+}
+
+async function chIgnorar(id) {
+  if (bloquearSeNaoAdmin()) return;
+  const d = await chChamar({ action: 'ignorar', id: id });
+  if (!d) return;
+  toast('Ignorada (não será enviada).');
+  chLoad();
 }
 
 // ===================== SINCRONIZAR (relay para botões reais) =====================
