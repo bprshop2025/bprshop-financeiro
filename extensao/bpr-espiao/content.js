@@ -204,6 +204,43 @@
     return lista;
   }
 
+  const nichoStatus = {};
+  function metricasNicho(lista) {
+    const ok = lista.filter(x => x.preco);
+    const calcs = ok.map(it => ({ it, c: calc(it) }));
+    const total = calcs.reduce((s, x) => s + x.c.liqMes, 0);
+    const bruto = calcs.reduce((s, x) => s + x.c.brutoMes, 0);
+    const ord = calcs.slice().sort((a, b) => b.c.liqMes - a.c.liqMes);
+    const top5 = ord.slice(0, 5).reduce((s, x) => s + x.c.liqMes, 0);
+    const vendendo = calcs.filter(x => (x.it.vendas_mes || 0) > 0);
+    const comIdade = vendendo.filter(x => x.c.dias != null);
+    const precos = ok.map(x => x.preco).sort((a, b) => a - b);
+    const mediana = precos.length ? (precos.length % 2 ? precos[(precos.length - 1) / 2] : (precos[precos.length / 2 - 1] + precos[precos.length / 2]) / 2) : null;
+    const r2 = v => v == null ? null : Math.round(v * 100) / 100;
+    return {
+      plataforma: 'Shopee',
+      palavra_chave: palavraChave(),
+      anuncios_lidos: ok.length,
+      mercado_mes: r2(total),
+      mercado_bruto_mes: r2(bruto),
+      vendas_mes_total: calcs.reduce((s, x) => s + (x.it.vendas_mes || 0), 0),
+      top5_pct: total > 0 ? r2(top5 / total * 100) : null,
+      preco_medio: precos.length ? r2(precos.reduce((s, v) => s + v, 0) / precos.length) : null,
+      preco_mediano: r2(mediana),
+      preco_min: precos.length ? precos[0] : null,
+      preco_max: precos.length ? precos[precos.length - 1] : null,
+      idade_media: comIdade.length ? Math.round(comIdade.reduce((s, x) => s + x.c.dias, 0) / comIdade.length) : null,
+      com_vendas: vendendo.length,
+      novos_vendendo: comIdade.filter(x => x.c.dias <= 90).length,
+      patrocinados: ok.filter(x => x.patrocinado).length,
+      top_anuncios: ord.slice(0, 10).map(x => ({
+        item_id: x.it.item_id, shop_id: x.it.shop_id, nome: x.it.nome, loja: x.it.loja, imagem: x.it.imagem, url: x.it.url,
+        preco: x.it.preco, vendas_mes: x.it.vendas_mes, vendidos_total: x.it.vendidos_total, liq_mes: r2(x.c.liqMes),
+        dias: x.c.dias, patrocinado: x.it.patrocinado
+      }))
+    };
+  }
+
   function htmlResumo(lista) {
     const ok = lista.filter(x => x.preco);
     if (!ok.length) return '';
@@ -226,6 +263,7 @@
       <div class="bpr-res-l"><span>Idade média de quem vende</span><b>${idadeMedia != null ? int(idadeMedia) + ' dias' : '—'}</b></div>
       <div class="bpr-res-l"><span>Novos (≤90 dias) vendendo</span><b>${novosVendendo}</b></div>
       <div class="bpr-res-nota">Nicho ${leitura}.</div>
+      ${palavraChave() ? `<button class="bpr-btn bpr-btn-nicho" data-bpr-nicho>${esc(nichoStatus[palavraChave()] || '💾 Salvar nicho "' + palavraChave().slice(0, 28) + '" na pesquisa')}</button>` : ''}
       <div class="bpr-sec" style="margin-top:8px">TOP 5 DA PÁGINA</div>
       ${ord.slice(0, 5).map((x, i) => `<div class="bpr-top" data-bpr-ir="${esc(x.it.item_id)}"><span>${i + 1}. ${esc(x.it.nome.slice(0, 34))}</span><b>${curto(x.c.liqMes)}</b></div>`).join('')}`;
   }
@@ -339,6 +377,18 @@
       foco = ir.dataset.bprIr; fixado = true;
       if (li) li.scrollIntoView({ behavior: 'smooth', block: 'center' });
       agendar(); return;
+    }
+    const bn = ev.target.closest('[data-bpr-nicho]');
+    if (bn) {
+      ev.preventDefault(); ev.stopPropagation();
+      const m = metricasNicho(itensNaTela());
+      if (!m.palavra_chave || !m.anuncios_lidos) { alert('Faça uma busca por palavra-chave para salvar o nicho.'); return; }
+      bn.disabled = true; bn.textContent = 'Salvando...';
+      const r = await enviarBg({ tipo: 'nicho', p: m });
+      nichoStatus[m.palavra_chave] = r.ok ? '✓ Nicho salvo hoje (clique para atualizar)' : 'Erro ao salvar: ' + (r.erro || '') + ' — tentar de novo';
+      const box = document.getElementById('bpr-lado'); if (box) box.__html = '';
+      agendar();
+      return;
     }
     const min = ev.target.closest('[data-bpr-min]');
     if (min) { minimizado = !minimizado; agendar(); return; }

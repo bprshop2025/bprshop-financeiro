@@ -78,6 +78,10 @@ chrome.runtime.onMessage.addListener((msg, _sender, responder) => {
       }
       if (msg.tipo === 'registrar') return await registrar(msg.p, msg.salvar);
       if (msg.tipo === 'remover') return await remover(msg.item_id);
+      if (msg.tipo === 'nicho') {
+        const id = await sb('rpc/nicho_registrar', { method: 'POST', body: JSON.stringify({ p: msg.p }) });
+        return { ok: true, id };
+      }
       if (msg.tipo === 'status') {
         const salvos = await getSalvos(true);
         const taxas = await getTaxas();

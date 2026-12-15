@@ -1276,6 +1276,12 @@ tr:hover td { background: rgba(0,0,0,0.02); }
     </div>
   </div>
 
+  <div class="filters" style="margin-bottom:1rem">
+    <button class="filt active" id="cc-aba-anuncios" onclick="ccTrocarVista('anuncios')">📌 Anúncios monitorados</button>
+    <button class="filt" id="cc-aba-nichos" onclick="ccTrocarVista('nichos')">🧪 Pesquisa de produtos</button>
+  </div>
+
+  <div id="cc-view-anuncios">
   <div class="filters" id="cc-filtros"></div>
   <div style="margin-bottom:1rem"><input type="text" id="cc-busca" placeholder="Buscar por nome ou loja..." oninput="ccRender()" style="max-width:320px;padding:7px 10px;border:1px solid var(--border2);border-radius:8px;background:var(--bg);color:var(--text);font-family:inherit;font-size:13px;width:100%"></div>
 
@@ -1294,6 +1300,25 @@ tr:hover td { background: rgba(0,0,0,0.02); }
     </div>
   </div>
   <div style="font-size:11px;color:var(--text2);margin-top:8px">Faturamento líquido = vendas do mês × (preço − comissão e taxa fixa da Shopee, pela tabela da Precificação). É estimativa e não é lucro do concorrente. "Meu lucro" usa o custo e a embalagem do produto vinculado, as taxas da Shopee e o imposto configurado na Precificação.</div>
+  </div>
+
+  <div id="cc-view-nichos" style="display:none">
+    <div class="panel" style="margin-bottom:1rem;font-size:12.5px;color:var(--text2);line-height:1.6">
+      💡 Na Shopee, faça a busca do produto que você quer avaliar e clique em <b>"💾 Salvar nicho"</b> no painel da extensão. Aqui você digita o <b>custo do fornecedor</b> e vê o seu lucro no preço médio do nicho.
+      A <b>nota de oportunidade (0–100)</b> soma quatro pontos: concorrência dividida (até 30), anúncios novos conseguindo vender (até 25), sua margem (até 30) e tamanho do mercado (até 15).
+    </div>
+    <div class="filters" id="nv-filtros"></div>
+    <div class="cards" id="nv-cards"></div>
+    <div class="panel" style="padding:0;overflow:hidden">
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Nicho</th><th>Mercado/mês</th><th>Top 5</th><th>Preço médio</th><th>Novos vendendo</th><th>Custo + emb.</th><th>Meu lucro no preço médio</th><th>Nota</th><th>Status</th><th></th></tr></thead>
+          <tbody id="nv-body"><tr><td colspan="10" class="empty">Carregando...</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+    <div style="font-size:11px;color:var(--text2);margin-top:8px">Mercado/mês = soma do faturamento estimado dos anúncios da 1ª página da busca, já sem as taxas da Shopee. "Meu lucro" = preço médio − custo − embalagem − taxas da Shopee − imposto da Precificação.</div>
+  </div>
 </section>
 
 
@@ -1355,7 +1380,7 @@ function showTab(id, btn) {
   if (id === 'lucroproduto') lpLoad();
   if (id === 'avaliacoes') avLoad();
   if (id === 'chat') chLoad();
-  if (id === 'concorrentes') ccLoad();
+  if (id === 'concorrentes') { ccLoad(); if (document.getElementById('cc-view-nichos').style.display !== 'none') nvLoad(); }
 }
 
 function updateCats() {
@@ -4970,6 +4995,204 @@ window.addEventListener('load', function () {
     ccDados = ccDados.filter(function (x) { return x.id !== id; });
     toast('Removido da lista');
     ccRender();
+  };
+})();
+</script>
+<script>
+// ===================== PESQUISA DE PRODUTOS (nichos salvos pela extensão) =====================
+(function () {
+  var nv = [], nvLeit = {}, nvFaixas = [], nvImp = 0, nvFiltro = 'TODOS', nvAberto = null, vista = 'anuncios';
+  var STATUS = { analisando: '🔎 Analisando', aprovado: '✅ Vou vender', descartado: '⛔ Descartado' };
+
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function brl(v) { return (v < 0 ? '− ' : '') + 'R$ ' + Math.abs(Number(v) || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function brl0(v) { return 'R$ ' + Math.round(Number(v) || 0).toLocaleString('pt-BR'); }
+  function int(v) { return v == null ? '—' : Math.round(Number(v)).toLocaleString('pt-BR'); }
+  function pnum(s) { if (s == null || s === '') return null; var n = Number(String(s).replace(/\./g, '').replace(',', '.')); return isNaN(n) ? null : n; }
+  function taxa(p) {
+    if (!nvFaixas.length || !p) return 0;
+    var f = nvFaixas[nvFaixas.length - 1];
+    for (var i = 0; i < nvFaixas.length; i++) {
+      var x = nvFaixas[i], min = Number(x.valor_minimo) || 0, max = x.valor_maximo == null ? Infinity : Number(x.valor_maximo);
+      if (p >= min && p <= max) { f = x; break; }
+    }
+    return p * (Number(f.comissao_percentual) || 0) / 100 + (Number(f.taxa_fixa) || 0) + p * (Number(f.frete_percentual) || 0) / 100;
+  }
+  function ultima(n) { var l = nvLeit[n.id] || []; return l[l.length - 1] || null; }
+  function lucro(n, preco) {
+    var P = Number(preco); if (!P || n.custo == null) return null;
+    var v = P - Number(n.custo) - (Number(n.embalagem) || 0) - taxa(P) - P * nvImp / 100;
+    return { valor: v, pct: v / P * 100, taxa: taxa(P), imposto: P * nvImp / 100 };
+  }
+  function lim(v, a, b) { return Math.max(a, Math.min(b, v)); }
+  // Nota de oportunidade 0–100
+  function nota(n) {
+    var l = ultima(n); if (!l) return null;
+    var partes = [];
+    var t5 = Number(l.top5_pct);
+    var pConc = isNaN(t5) ? 0 : (t5 <= 30 ? 30 : t5 >= 80 ? 0 : 30 * (80 - t5) / 50);
+    partes.push({ nome: 'Concorrência dividida', pts: pConc, max: 30, info: 'top 5 com ' + (isNaN(t5) ? '—' : t5.toFixed(0) + '%') + ' do mercado' });
+    var cv = Number(l.com_vendas) || 0, nov = Number(l.novos_vendendo) || 0, share = cv ? nov / cv : 0;
+    partes.push({ nome: 'Novos conseguem vender', pts: lim(share / 0.3, 0, 1) * 25, max: 25, info: nov + ' de ' + cv + ' que vendem têm até 90 dias' });
+    var lc = lucro(n, l.preco_medio);
+    if (lc) partes.push({ nome: 'Sua margem', pts: lim(lc.pct / 25, 0, 1) * 30, max: 30, info: lc.pct.toFixed(1).replace('.', ',') + '% no preço médio' });
+    partes.push({ nome: 'Tamanho do mercado', pts: lim((Number(l.mercado_mes) || 0) / 100000, 0, 1) * 15, max: 15, info: brl0(l.mercado_mes) + '/mês na 1ª página' });
+    var soma = partes.reduce(function (s, p) { return s + p.pts; }, 0), max = partes.reduce(function (s, p) { return s + p.max; }, 0);
+    var v = Math.round(soma / max * 100);
+    return { valor: v, partes: partes, semCusto: !lc, rotulo: v >= 70 ? 'Boa oportunidade' : v >= 45 ? 'Vale testar' : 'Difícil' };
+  }
+  function badgeNota(nt) {
+    if (!nt) return '—';
+    var cls = nt.valor >= 70 ? 'badge-green' : nt.valor >= 45 ? 'badge-sh' : 'badge-red';
+    return '<span class="badge ' + cls + '" title="' + esc(nt.rotulo) + '">' + nt.valor + ' · ' + nt.rotulo + '</span>' + (nt.semCusto ? '<div style="font-size:10.5px;color:var(--text2);margin-top:2px">sem custo: nota parcial</div>' : '');
+  }
+
+  window.ccTrocarVista = function (v) {
+    vista = v;
+    document.getElementById('cc-view-anuncios').style.display = v === 'anuncios' ? '' : 'none';
+    document.getElementById('cc-view-nichos').style.display = v === 'nichos' ? '' : 'none';
+    document.getElementById('cc-aba-anuncios').classList.toggle('active', v === 'anuncios');
+    document.getElementById('cc-aba-nichos').classList.toggle('active', v === 'nichos');
+    if (v === 'nichos') nvLoad();
+  };
+
+  async function nvLoad() {
+    document.getElementById('nv-body').innerHTML = '<tr><td colspan="10" class="empty">Carregando...</td></tr>';
+    try {
+      var r = await Promise.all([
+        sb.from('concorrentes_nichos').select('*').eq('ativo', true).order('atualizado_em', { ascending: false }),
+        sb.from('concorrentes_nichos_leituras').select('*').order('data'),
+        sb.from('taxas_plataforma').select('*').eq('plataforma', 'Shopee').order('valor_minimo'),
+        sb.from('config_precificacao').select('imposto_pct').eq('marketplace', 'Shopee')
+      ]);
+      for (var i = 0; i < r.length; i++) if (r[i].error) throw r[i].error;
+      nv = r[0].data || [];
+      nvLeit = {};
+      (r[1].data || []).forEach(function (l) { (nvLeit[l.nicho_id] = nvLeit[l.nicho_id] || []).push(l); });
+      nvFaixas = r[2].data || [];
+      nvImp = Number(((r[3].data || [])[0] || {}).imposto_pct) || 0;
+      nvRender();
+    } catch (e) {
+      document.getElementById('nv-body').innerHTML = '<tr><td colspan="10" class="empty">Erro ao carregar: ' + esc(e.message || e) + '</td></tr>';
+    }
+  }
+  window.nvLoad = nvLoad;
+  window.nvFiltrar = function (f) { nvFiltro = f; nvRender(); };
+
+  function inp(id, campo, val, ph) {
+    return '<input type="text" inputmode="decimal" value="' + (val == null ? '' : String(val).replace('.', ',')) + '" placeholder="' + ph + '" data-id="' + id + '" data-campo="' + campo + '" onchange="nvSalvarCampo(this.dataset.id,this.dataset.campo,this.value)" style="width:78px;padding:4px 6px;border:1px solid var(--border2);border-radius:6px;background:var(--bg);color:var(--text);font-size:12px;font-family:\'DM Mono\',monospace">';
+  }
+
+  function nvRender() {
+    var cont = { TODOS: nv.length, analisando: 0, aprovado: 0, descartado: 0 };
+    nv.forEach(function (n) { cont[n.status] = (cont[n.status] || 0) + 1; n._nota = nota(n); });
+    var fh = '<button class="filt' + (nvFiltro === 'TODOS' ? ' active' : '') + '" onclick="nvFiltrar(\'TODOS\')">Todos (' + cont.TODOS + ')</button>';
+    Object.keys(STATUS).forEach(function (k) { fh += '<button class="filt' + (nvFiltro === k ? ' active' : '') + '" onclick="nvFiltrar(\'' + k + '\')">' + STATUS[k] + ' (' + (cont[k] || 0) + ')</button>'; });
+    document.getElementById('nv-filtros').innerHTML = fh;
+
+    var lista = nv.filter(function (n) { return nvFiltro === 'TODOS' || n.status === nvFiltro; });
+    lista.sort(function (a, b) { return ((b._nota && b._nota.valor) || -1) - ((a._nota && a._nota.valor) || -1); });
+    var melhor = lista.filter(function (n) { return n._nota; })[0];
+    document.getElementById('nv-cards').innerHTML =
+      '<div class="card"><div class="card-label">Nichos pesquisados</div><div class="card-value">' + lista.length + '</div></div>' +
+      '<div class="card"><div class="card-label">Com custo informado</div><div class="card-value">' + lista.filter(function (n) { return n.custo != null; }).length + '</div><div class="card-sub">sem custo a nota fica parcial</div></div>' +
+      '<div class="card"><div class="card-label">Melhor nota</div><div class="card-value" style="font-size:15px;line-height:1.3">' + (melhor ? esc(melhor.palavra_chave) : '—') + '</div><div class="card-sub">' + (melhor ? melhor._nota.valor + ' · ' + melhor._nota.rotulo : '') + '</div></div>' +
+      '<div class="card"><div class="card-label">Imposto usado</div><div class="card-value">' + String(nvImp).replace('.', ',') + '%</div><div class="card-sub">' + (nvImp ? 'da Precificação' : 'ajuste na Precificação') + '</div></div>';
+
+    if (!lista.length) {
+      document.getElementById('nv-body').innerHTML = '<tr><td colspan="10" class="empty">' + (nv.length ? 'Nada com esse filtro.' : 'Nenhum nicho salvo ainda. Na Shopee, busque um produto e clique em "💾 Salvar nicho" no painel da extensão.') + '</td></tr>';
+      return;
+    }
+    var html = '';
+    lista.forEach(function (n) {
+      var l = ultima(n) || {};
+      var lc = lucro(n, l.preco_medio);
+      var nl = (nvLeit[n.id] || []).length;
+      html += '<tr>' +
+        '<td style="min-width:170px"><div style="font-weight:500">' + esc(n.palavra_chave) + '</div><div style="font-size:11px;color:var(--text2)">' + (l.data ? 'lido em ' + fmtDate(l.data) : '') + (nl > 1 ? ' · ' + nl + ' leituras' : '') + ' · ' + int(l.anuncios_lidos) + ' anúncios</div></td>' +
+        '<td style="font-family:\'DM Mono\',monospace;font-weight:500">' + brl0(l.mercado_mes) + '<div style="font-size:10.5px;color:var(--text2)">' + int(l.vendas_mes_total) + ' vendas</div></td>' +
+        '<td style="font-family:\'DM Mono\',monospace">' + (l.top5_pct != null ? Number(l.top5_pct).toFixed(0) + '%' : '—') + '</td>' +
+        '<td style="font-family:\'DM Mono\',monospace">' + (l.preco_medio ? brl(l.preco_medio) : '—') + '<div style="font-size:10.5px;color:var(--text2)">mediana ' + (l.preco_mediano ? brl(l.preco_mediano) : '—') + '</div></td>' +
+        '<td style="font-family:\'DM Mono\',monospace">' + int(l.novos_vendendo) + ' de ' + int(l.com_vendas) + '<div style="font-size:10.5px;color:var(--text2)">idade média ' + int(l.idade_media) + ' d</div></td>' +
+        '<td style="white-space:nowrap">' + inp(n.id, 'custo', n.custo, 'custo') + ' ' + inp(n.id, 'embalagem', n.embalagem, 'emb.') + '</td>' +
+        '<td style="font-family:\'DM Mono\',monospace;font-weight:500;color:' + (!lc ? 'var(--text2)' : lc.valor >= 0 ? 'var(--green)' : 'var(--red)') + '">' + (lc ? brl(lc.valor) + '<div style="font-size:10.5px">' + lc.pct.toFixed(1).replace('.', ',') + '% da venda</div>' : 'digite o custo') + '</td>' +
+        '<td>' + badgeNota(n._nota) + '</td>' +
+        '<td><select data-id="' + n.id + '" onchange="nvSalvarCampo(this.dataset.id,\'status\',this.value)" style="padding:4px 6px;border:1px solid var(--border2);border-radius:6px;background:var(--bg);color:var(--text);font-size:12px">' +
+          Object.keys(STATUS).map(function (k) { return '<option value="' + k + '"' + (n.status === k ? ' selected' : '') + '>' + STATUS[k] + '</option>'; }).join('') + '</select></td>' +
+        '<td style="white-space:nowrap"><button class="btn btn-sm btn-ghost" data-id="' + n.id + '" onclick="nvAbrir(this.dataset.id)">' + (nvAberto === n.id ? 'Fechar' : 'Detalhes') + '</button> ' +
+          '<button class="btn btn-sm btn-danger" data-id="' + n.id + '" onclick="nvRemover(this.dataset.id)" title="Tirar da lista">✕</button></td></tr>';
+      if (nvAberto === n.id) html += '<tr><td colspan="10" style="background:var(--bg2,rgba(0,0,0,0.02))">' + nvDetalhe(n) + '</td></tr>';
+    });
+    document.getElementById('nv-body').innerHTML = html;
+  }
+
+  function nvDetalhe(n) {
+    var l = ultima(n) || {}, nt = n._nota;
+    var notaHtml = nt ? nt.partes.map(function (p) {
+      return '<div style="margin-bottom:6px"><div style="display:flex;justify-content:space-between;font-size:12px"><span>' + p.nome + '</span><b>' + Math.round(p.pts) + '/' + p.max + '</b></div>' +
+        '<div style="height:5px;background:var(--border);border-radius:3px;overflow:hidden"><div style="height:100%;width:' + (p.pts / p.max * 100).toFixed(0) + '%;background:var(--green)"></div></div>' +
+        '<div style="font-size:10.5px;color:var(--text2)">' + esc(p.info) + '</div></div>';
+    }).join('') : '';
+    var sim = '<div style="font-size:12px;margin-bottom:6px">Se eu vender a <input type="text" inputmode="decimal" id="nv-sim-' + n.id + '" value="' + (l.preco_medio ? String(l.preco_medio).replace('.', ',') : '') + '" data-id="' + n.id + '" oninput="nvSimular(this.dataset.id)" style="width:80px;padding:4px 6px;border:1px solid var(--border2);border-radius:6px;background:var(--bg);color:var(--text);font-family:\'DM Mono\',monospace;font-size:12px"></div><div id="nv-simres-' + n.id + '" style="font-size:12px"></div>';
+    var top = (l.top_anuncios || []).map(function (a, i) {
+      return '<tr><td>' + (i + 1) + '</td><td><a href="' + esc(a.url) + '" target="_blank" rel="noopener" style="color:var(--text)">' + esc((a.nome || '').slice(0, 60)) + '</a><div style="font-size:10.5px;color:var(--text2)">' + esc(a.loja || '') + (a.patrocinado ? ' · patrocinado' : '') + '</div></td>' +
+        '<td>' + (a.preco ? brl(a.preco) : '—') + '</td><td>' + int(a.vendas_mes) + '</td><td>' + brl0(a.liq_mes) + '</td><td>' + (a.dias == null ? '—' : a.dias + ' d') + '</td></tr>';
+    }).join('');
+    var hist = (nvLeit[n.id] || []).slice().reverse().map(function (x) {
+      return '<tr><td>' + fmtDate(x.data) + '</td><td>' + brl0(x.mercado_mes) + '</td><td>' + (x.top5_pct != null ? Number(x.top5_pct).toFixed(0) + '%' : '—') + '</td><td>' + (x.preco_medio ? brl(x.preco_medio) : '—') + '</td><td>' + int(x.novos_vendendo) + '</td></tr>';
+    }).join('');
+    return '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px;padding:6px 0">' +
+      '<div><div style="font-size:11px;text-transform:uppercase;color:var(--text2);margin-bottom:6px">Como a nota foi calculada</div>' + notaHtml + '</div>' +
+      '<div><div style="font-size:11px;text-transform:uppercase;color:var(--text2);margin-bottom:6px">Simular meu preço</div>' + sim +
+        '<div style="font-size:11px;text-transform:uppercase;color:var(--text2);margin:12px 0 4px">Faixa de preço do nicho</div><div style="font-size:12px">' + (l.preco_min ? brl(l.preco_min) + ' até ' + brl(l.preco_max) : '—') + ' · ' + int(l.patrocinados) + ' anúncios patrocinados</div></div>' +
+      '<div><div style="font-size:11px;text-transform:uppercase;color:var(--text2);margin-bottom:6px">Anotações</div>' +
+        '<textarea id="nv-obs-' + n.id + '" rows="4" style="width:100%;padding:7px;border:1px solid var(--border2);border-radius:8px;background:var(--bg);color:var(--text);font-family:inherit;font-size:12.5px" placeholder="Fornecedor, prazo, variação que falta no mercado...">' + esc(n.observacao || '') + '</textarea>' +
+        '<button class="btn btn-sm btn-ghost" style="margin-top:4px" data-id="' + n.id + '" onclick="nvSalvarCampo(this.dataset.id,\'observacao\',document.getElementById(\'nv-obs-\'+this.dataset.id).value)">Salvar anotação</button></div>' +
+      '</div>' +
+      '<div style="font-size:11px;text-transform:uppercase;color:var(--text2);margin:10px 0 4px">Os 10 anúncios que mais faturam (última leitura)</div>' +
+      '<table style="font-size:12px"><thead><tr><th>#</th><th>Anúncio</th><th>Preço</th><th>Vendas/mês</th><th>Fat. líq./mês</th><th>Idade</th></tr></thead><tbody>' + (top || '<tr><td colspan="6" class="empty">—</td></tr>') + '</tbody></table>' +
+      '<div style="font-size:11px;text-transform:uppercase;color:var(--text2);margin:12px 0 4px">Leituras salvas</div>' +
+      '<table style="font-size:12px"><thead><tr><th>Dia</th><th>Mercado/mês</th><th>Top 5</th><th>Preço médio</th><th>Novos vendendo</th></tr></thead><tbody>' + (hist || '<tr><td colspan="5" class="empty">—</td></tr>') + '</tbody></table>';
+  }
+
+  window.nvSimular = function (id) {
+    var n = nv.find(function (x) { return x.id === id; }); if (!n) return;
+    var el = document.getElementById('nv-simres-' + id);
+    var P = pnum(document.getElementById('nv-sim-' + id).value);
+    if (n.custo == null) { el.innerHTML = '<span style="color:var(--text2)">Digite o custo na tabela para simular.</span>'; return; }
+    var lc = lucro(n, P);
+    if (!lc) { el.innerHTML = ''; return; }
+    el.innerHTML = '<div>Taxas Shopee: − ' + brl(lc.taxa) + '</div><div>Imposto (' + String(nvImp).replace('.', ',') + '%): − ' + brl(lc.imposto) + '</div><div>Custo + embalagem: − ' + brl(Number(n.custo) + (Number(n.embalagem) || 0)) + '</div>' +
+      '<div style="font-weight:600;margin-top:4px;color:' + (lc.valor >= 0 ? 'var(--green)' : 'var(--red)') + '">Lucro: ' + brl(lc.valor) + ' (' + lc.pct.toFixed(1).replace('.', ',') + '%)</div>';
+  };
+
+  window.nvAbrir = function (id) {
+    nvAberto = nvAberto === id ? null : id; nvRender();
+    if (nvAberto) nvSimular(id);
+  };
+
+  window.nvSalvarCampo = async function (id, campo, valor) {
+    var upd = {};
+    if (campo === 'custo' || campo === 'embalagem') {
+      var v = pnum(valor);
+      if (valor !== '' && v === null) { toast('Valor inválido', 'error'); return; }
+      upd[campo] = v;
+    } else upd[campo] = valor || (campo === 'status' ? 'analisando' : null);
+    var r = await sb.from('concorrentes_nichos').update(upd).eq('id', id);
+    if (r.error) { toast('Erro: ' + r.error.message, 'error'); return; }
+    var n = nv.find(function (x) { return x.id === id; });
+    if (n) Object.assign(n, upd);
+    toast(campo === 'observacao' ? 'Anotação salva' : 'Salvo');
+    if (campo !== 'observacao') { nvRender(); if (nvAberto === id) nvSimular(id); }
+  };
+
+  window.nvRemover = async function (id) {
+    if (!confirm('Tirar este nicho da lista? Se você salvar a mesma busca de novo pela extensão, ele volta com o custo e as anotações.')) return;
+    var r = await sb.from('concorrentes_nichos').update({ ativo: false }).eq('id', id);
+    if (r.error) { toast('Erro: ' + r.error.message, 'error'); return; }
+    nv = nv.filter(function (x) { return x.id !== id; });
+    toast('Removido da lista');
+    nvRender();
   };
 })();
 </script>

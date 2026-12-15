@@ -52,3 +52,5 @@ li.bpr-li { position: relative !important; }
 .bpr-top:hover { background: #fff1ec; }
 .bpr-top span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .bpr-top b { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.bpr-btn-nicho { margin-top: 8px; background: #fff; color: #ee4d2d; white-space: normal; padding: 6px 4px; line-height: 1.3; }
+.bpr-btn-nicho:hover { background: #fff1ec; opacity: 1; }
