@@ -30,20 +30,26 @@
   function itemDoCard(el) {
     const fk = Object.keys(el).find(k => k.startsWith('__reactFiber'));
     if (!fk) return null;
-    let achado = null;
+    // Dois formatos de card: {item_basic} (antigo) e {item_data + item_card_displayed_asset} (novo)
+    let melhor = null, nota = 0;
     (function walk(fb, d) {
-      if (!fb || d > 14 || achado) return;
+      if (!fb || d > 14 || nota >= 3) return;
       const p = fb.memoizedProps;
       if (p && typeof p === 'object') {
         for (const k in p) {
           const v = p[k];
-          if (v && typeof v === 'object' && !Array.isArray(v) && (v.item_basic || (v.itemid && v.shopid))) { achado = v; return; }
+          if (!v || typeof v !== 'object' || Array.isArray(v)) continue;
+          let n = 0;
+          if (v.item_basic || (v.item_data && v.item_card_displayed_asset)) n = 3;
+          else if (v.item_data) n = 2;
+          else if (v.itemid && v.shopid && v.name) n = 1;
+          if (n > nota) { nota = n; melhor = v; }
         }
       }
       walk(fb.child, d + 1);
       if (d > 0) walk(fb.sibling, d + 1);
     })(el[fk], 0);
-    return achado;
+    return melhor;
   }
 
   const enviados = new Map();
@@ -53,10 +59,11 @@
       if (!li.querySelector('a[href*="-i."], a[href*="/product/"]') && !li.dataset.bprId) return;
       const item = itemDoCard(li);
       if (!item) return;
-      const b = item.item_basic || item;
+      const b = item.item_basic || item.item_data || item;
       const id = String(b.itemid || item.itemid);
+      if (!id || id === 'undefined') return;
       li.dataset.bprId = id;
-      const ass = id + '|' + b.sold + '|' + b.price;
+      const ass = id + '|' + (item.item_basic ? 'b' : item.item_data ? 'd' : 'x');
       if (enviados.get(id) === ass) return;
       enviados.set(id, ass);
       try { novos.push(JSON.parse(JSON.stringify(item))); } catch (e) {}

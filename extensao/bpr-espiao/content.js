@@ -49,48 +49,60 @@
 
   // ---------- leitura dos dados que a Shopee carregou ----------
   function normalizar(o, extra) {
-    const b = o.item_basic || o;
+    // formato antigo: o.item_basic ; formato novo: o.item_data + o.item_card_displayed_asset
+    const b = o.item_basic || o.item_data || o;
+    const as = o.item_card_displayed_asset || b.item_card_displayed_asset || {};
     const id = b.itemid || b.item_id || o.itemid || o.item_id;
     const shop = b.shopid || b.shop_id || o.shopid || o.shop_id;
-    const nome = b.name || b.title || (o.item_card_displayed_asset && o.item_card_displayed_asset.name);
+    const nome = b.name || o.name || as.name || b.title;
     if (!id || !shop || !nome) return null;
 
-    const dp = o.item_card_display_price || b.item_card_display_price || {};
-    const ds = o.item_card_display_sold_count || b.item_card_display_sold_count || {};
+    const dp = b.item_card_display_price || o.item_card_display_price || as.display_price || {};
+    const ds = b.item_card_display_sold_count || o.item_card_display_sold_count || {};
     const p = preco(dp.price) || preco(b.price) || preco(b.price_min);
     const pOrig = preco(dp.strikethrough_price) || preco(b.price_before_discount) || preco(b.price_min_before_discount);
 
     let aproximado = false;
     let vMes = num(ds.monthly_sold_count);
     if (vMes === null) vMes = num(b.sold);
-    if (vMes === null && ds.display_sold_count != null) { vMes = lerTexto(ds.display_sold_count); aproximado = true; }
+    if (vMes === null) vMes = num(ds.rounded_local_monthly_sold_count);
+    if (vMes === null && ds.monthly_sold_count_text) { vMes = lerTexto(ds.monthly_sold_count_text); aproximado = true; }
     let vTot = num(ds.historical_sold_count);
     if (vTot === null) vTot = num(b.historical_sold);
     if (vTot === null) vTot = num(b.global_sold_count);
-    if (vTot === null && ds.rounded_historical_sold_count != null) { vTot = lerTexto(ds.rounded_historical_sold_count); aproximado = true; }
+    if (vTot === null) vTot = num(ds.rounded_display_sold_count);
+    if (vTot === null) {
+      const t = ds.historical_sold_count_text || (as.sold_count && as.sold_count.text);
+      if (t) { vTot = lerTexto(t); aproximado = true; }
+    }
 
     const r = b.item_rating || {};
     const rc = Array.isArray(r.rating_count) ? r.rating_count[0] : num(r.rating_count);
+    let estrela = num(r.rating_star);
+    if (estrela === null && as.rating && as.rating.rating_text) estrela = num(as.rating.rating_text);
     const ctime = num(b.ctime);
-    const img = b.image || (b.images && b.images[0]);
+    const img = b.image || (b.images && b.images[0]) || as.image || (as.images && as.images[0]);
+    const loja = b.shop_name || o.shop_name || (b.shop_data && b.shop_data.shop_name) || null;
+    const local = b.shop_location || o.shop_location || as.shop_location || null;
+    const ads = o.adsid || b.adsid || o.ads_keyword || b.ads_keyword || o.campaignid || (as.icon_in_image && as.icon_in_image.ads_text);
 
     return {
       item_id: String(id),
       shop_id: String(shop),
       nome: String(nome),
-      loja: b.shop_name || o.shop_name || null,
-      localizacao: b.shop_location || o.shop_location || null,
+      loja,
+      localizacao: local,
       imagem: img ? (String(img).startsWith('http') ? img : 'https://down-br.img.susercontent.com/file/' + img) : null,
       url: 'https://shopee.com.br/product/' + shop + '/' + id,
       preco: p,
       preco_original: pOrig && p && pOrig > p ? pOrig : null,
       vendas_mes: vMes,
       vendidos_total: vTot,
-      avaliacao: num(r.rating_star) ? Math.round(num(r.rating_star) * 10) / 10 : null,
+      avaliacao: estrela ? Math.round(estrela * 10) / 10 : null,
       num_avaliacoes: num(rc),
       favoritos: num(b.liked_count),
       anuncio_criado_em: ctime ? new Date(ctime * 1000).toISOString() : null,
-      patrocinado: !!(o.adsid || b.adsid || o.ads_keyword || b.ads_keyword || o.campaignid),
+      patrocinado: !!ads,
       aproximado,
       palavra_chave: (extra && extra.palavra_chave) || null
     };
@@ -99,7 +111,7 @@
   function procurarItens(no, saida, prof) {
     if (!no || typeof no !== 'object' || prof > 8) return;
     if (Array.isArray(no)) { no.forEach(x => procurarItens(x, saida, prof + 1)); return; }
-    if (no.item_basic || ((no.itemid || no.item_id) && (no.shopid || no.shop_id) && (no.name || no.title))) {
+    if (no.item_basic || no.item_data || ((no.itemid || no.item_id) && (no.shopid || no.shop_id) && (no.name || no.title))) {
       saida.push(no);
       return;
     }
@@ -218,28 +230,50 @@
       ${ord.slice(0, 5).map((x, i) => `<div class="bpr-top" data-bpr-ir="${esc(x.it.item_id)}"><span>${i + 1}. ${esc(x.it.nome.slice(0, 34))}</span><b>${curto(x.c.liqMes)}</b></div>`).join('')}`;
   }
 
-  // posição do painel: na coluna da esquerda, abaixo dos filtros
+  // posição do painel: na coluna da esquerda, abaixo dos filtros, sem passar da grade de resultados
+  function acharGrade() {
+    const g = document.querySelector('ul.shopee-search-item-result__items');
+    if (g) return g;
+    let melhor = null, n = 0;
+    document.querySelectorAll('ul').forEach(u => { const k = u.querySelectorAll(':scope > li[data-bpr-id]').length; if (k > n) { n = k; melhor = u; } });
+    return melhor;
+  }
   function posicionar(box) {
-    const grade = document.querySelector('li[data-bpr-id]');
-    const lista = grade && grade.closest('ul');
-    const esq = lista ? lista.getBoundingClientRect().left : 0;
-    const filtro = [...document.querySelectorAll('div,aside,section')].find(e => {
-      const r = e.getBoundingClientRect();
-      return r.width > 150 && r.width < 320 && r.right <= esq + 5 && /Enviado De|Filtro|Faixa De Pre/i.test(e.textContent.slice(0, 400)) && e.children.length > 1;
-    });
-    const larg = Math.min(280, esq - 28);
-    if (larg >= 200) {
-      box.classList.remove('bpr-canto');
+    const grade = acharGrade();
+    if (!grade) return;
+    const g = grade.getBoundingClientRect();
+    const painelFiltro = document.querySelector('.shopee-filter-panel');
+    const pf = painelFiltro ? painelFiltro.getBoundingClientRect() : null;
+    const limite = Math.min(innerHeight - 12, g.bottom);
+    if (g.bottom < 160) { box.style.display = 'none'; return; }   // já passou dos resultados (rodapé)
+    box.style.display = '';
+    box.classList.remove('bpr-canto');
+
+    // 1) Monitor largo: faixa livre à esquerda dos filtros, sempre visível
+    const margem = pf ? pf.left : g.left;
+    if (margem - 24 >= 230) {
+      const larg = Math.min(310, margem - 24);
       box.style.width = larg + 'px';
-      box.style.left = Math.max(12, esq - larg - 16) + 'px';
-      const fb = filtro ? filtro.getBoundingClientRect().bottom : 0;
-      box.style.top = Math.max(70, fb + 12) + 'px';
-      box.style.maxHeight = (innerHeight - Math.max(70, fb + 12) - 12) + 'px';
-      box.style.right = box.style.bottom = '';
-    } else {
-      box.classList.add('bpr-canto');
-      box.style.left = box.style.top = box.style.width = box.style.maxHeight = '';
+      box.style.left = Math.max(12, margem - larg - 12) + 'px';
+      box.style.top = '80px';
+      box.style.maxHeight = Math.max(120, limite - 80) + 'px';
+      return;
     }
+    // 2) Monitor menor: dentro da coluna dos filtros, logo abaixo do último filtro
+    if (pf && pf.width >= 180) {
+      let fim = pf.top;
+      [...painelFiltro.children].forEach(ch => { const r = ch.getBoundingClientRect(); if (r.height) fim = Math.max(fim, r.bottom); });
+      let topo = Math.max(70, fim + 12);
+      if (limite - topo < 150) topo = Math.min(topo, innerHeight - 46);   // filtros ainda na tela: só a aba aparece
+      box.style.width = pf.width + 'px';
+      box.style.left = pf.left + 'px';
+      box.style.top = topo + 'px';
+      box.style.maxHeight = Math.max(34, limite - topo) + 'px';
+      return;
+    }
+    // 3) Sem espaço: canto inferior direito
+    box.classList.add('bpr-canto');
+    box.style.cssText = '';
   }
 
   function desenhar() {
