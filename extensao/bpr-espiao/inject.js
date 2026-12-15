@@ -25,6 +25,50 @@
     return resp;
   };
 
+  // ---- Leitura dos cards já desenhados (a 1ª busca da página não passa pelo fetch acima) ----
+  // Cada card da Shopee guarda os dados do anúncio internamente (React). Só lemos, sem consultar nada.
+  function itemDoCard(el) {
+    const fk = Object.keys(el).find(k => k.startsWith('__reactFiber'));
+    if (!fk) return null;
+    let achado = null;
+    (function walk(fb, d) {
+      if (!fb || d > 14 || achado) return;
+      const p = fb.memoizedProps;
+      if (p && typeof p === 'object') {
+        for (const k in p) {
+          const v = p[k];
+          if (v && typeof v === 'object' && !Array.isArray(v) && (v.item_basic || (v.itemid && v.shopid))) { achado = v; return; }
+        }
+      }
+      walk(fb.child, d + 1);
+      if (d > 0) walk(fb.sibling, d + 1);
+    })(el[fk], 0);
+    return achado;
+  }
+
+  const enviados = new Map();
+  function lerCards() {
+    const novos = [];
+    document.querySelectorAll('li').forEach(li => {
+      if (!li.querySelector('a[href*="-i."], a[href*="/product/"]') && !li.dataset.bprId) return;
+      const item = itemDoCard(li);
+      if (!item) return;
+      const b = item.item_basic || item;
+      const id = String(b.itemid || item.itemid);
+      li.dataset.bprId = id;
+      const ass = id + '|' + b.sold + '|' + b.price;
+      if (enviados.get(id) === ass) return;
+      enviados.set(id, ass);
+      try { novos.push(JSON.parse(JSON.stringify(item))); } catch (e) {}
+    });
+    if (novos.length) window.postMessage({ __bprEspiao: true, url: 'dom:' + location.pathname, data: { items: novos } }, '*');
+    window.postMessage({ __bprEspiaoDom: true }, '*');
+  }
+  let t = null;
+  const agendar = () => { clearTimeout(t); t = setTimeout(lerCards, 400); };
+  const iniciar = () => { new MutationObserver(agendar).observe(document.body, { childList: true, subtree: true }); agendar(); };
+  if (document.body) iniciar(); else document.addEventListener('DOMContentLoaded', iniciar);
+
   const openOriginal = XMLHttpRequest.prototype.open;
   XMLHttpRequest.prototype.open = function (metodo, url, ...resto) {
     this.__bprUrl = url;

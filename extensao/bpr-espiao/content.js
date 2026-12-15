@@ -1,7 +1,6 @@
 // BPR Espião — desenha o painel em cima dos anúncios da Shopee.
 (function () {
   const itens = new Map();      // item_id -> dados normalizados
-  let ultimaBusca = [];         // itens da última resposta de busca (para o resumo)
   let cfg = { taxas: { faixas: [] }, salvos: new Set(), ligado: true };
   let pronto = false;
 
@@ -121,10 +120,6 @@
       itens.set(it.item_id, antes ? { ...antes, ...Object.fromEntries(Object.entries(it).filter(([, v]) => v !== null)) } : it);
       lidos.push(itens.get(it.item_id));
     });
-    if (/search_items/.test(ev.data.url)) {
-      const novaPagina = /newest=0(&|$)/.test(ev.data.url);
-      ultimaBusca = novaPagina ? lidos : ultimaBusca.concat(lidos);
-    }
     atualizarSalvos(lidos);
     agendar();
   });
@@ -159,96 +154,160 @@
       dias
     };
   }
+  const curto = v => { v = Number(v) || 0; return v >= 1e6 ? 'R$ ' + (v / 1e6).toFixed(1).replace('.', ',') + ' mi' : v >= 1e3 ? 'R$ ' + (v / 1e3).toFixed(1).replace('.', ',') + ' mil' : brl0(v); };
 
-  function htmlPainel(it) {
+  let foco = null;      // anúncio em destaque no painel da esquerda
+  let fixado = false;   // clicou na etiqueta: fica preso até clicar em outro
+
+  function htmlDetalhe(it) {
     const c = calc(it);
     const salvo = cfg.salvos.has(it.item_id);
-    const idade = c.dias == null ? '' :
-      `<span class="bpr-idade ${c.dias <= 90 ? 'bpr-novo' : 'bpr-velho'}">há ${int(c.dias)} dias</span>`;
+    const idade = c.dias == null ? '' : `<span class="bpr-idade ${c.dias <= 90 ? 'bpr-novo' : 'bpr-velho'}">há ${int(c.dias)} dias</span>`;
     return `
-      <div class="bpr-topo"><span class="bpr-marca">BPR ESPIÃO</span>${it.patrocinado ? '<span class="bpr-tag">Patrocinado</span>' : ''}${idade}</div>
+      <div class="bpr-nome">${it.patrocinado ? '<span class="bpr-tag">Patrocinado</span> ' : ''}${esc(it.nome)}</div>
+      <div class="bpr-topo">${idade}${fixado ? '<span class="bpr-fix">📌 fixado</span>' : ''}</div>
       <div class="bpr-rot">Faturamento estimado / mês</div>
       <div class="bpr-fat">${brl(c.liqMes)}</div>
       <div class="bpr-sub">bruto ${brl(c.brutoMes)} · −${brl(c.tx)} por venda${c.liqTotal != null ? `<br>acumulado ${brl0(c.liqTotal)}` : ''}</div>
       <div class="bpr-grade">
+        <div><b>${it.preco ? brl(it.preco) : '—'}</b><span>preço</span></div>
         <div><b>${it.vendas_mes != null ? int(it.vendas_mes) : '—'}</b><span>vendas/mês</span></div>
         <div><b>${it.vendidos_total != null ? int(it.vendidos_total) : '—'}</b><span>vendidos total</span></div>
-        <div><b>${it.avaliacao != null ? String(it.avaliacao).replace('.', ',') + '★' : '—'}</b><span>${it.num_avaliacoes != null ? int(it.num_avaliacoes) + ' aval.' : 'avaliação'}</span></div>
         <div><b>${it.favoritos != null ? int(it.favoritos) : '—'}</b><span>favoritos</span></div>
+        <div><b>${it.avaliacao != null ? String(it.avaliacao).replace('.', ',') + '★' : '—'}</b><span>${it.num_avaliacoes != null ? int(it.num_avaliacoes) + ' aval.' : 'avaliação'}</span></div>
+        <div><b>${it.anuncio_criado_em ? new Date(it.anuncio_criado_em).toLocaleDateString('pt-BR') : '—'}</b><span>criado em</span></div>
       </div>
-      ${it.localizacao || it.loja ? `<div class="bpr-loja">${esc([it.loja, it.localizacao].filter(Boolean).join(' · '))}</div>` : ''}
+      ${it.loja || it.localizacao ? `<div class="bpr-loja">🏪 ${esc([it.loja, it.localizacao].filter(Boolean).join(' · '))}</div>` : ''}
       <button class="bpr-btn ${salvo ? 'bpr-salvo' : ''}" data-bpr-salvar="${esc(it.item_id)}">${salvo ? '✓ Monitorando no sistema' : '+ Monitorar no sistema'}</button>
-      <div class="bpr-nota">${it.aproximado ? 'aproximado · ' : ''}estimativa sem taxas Shopee · não é lucro</div>`;
+      <div class="bpr-nota">${it.aproximado ? 'aproximado · ' : ''}estimativa já sem taxas Shopee · não é lucro</div>`;
   }
 
-  function idDoLink(href) {
-    if (!href) return null;
-    let m = href.match(/-i\.(\d+)\.(\d+)/);
-    if (m) return m[2];
-    m = href.match(/\/product\/(\d+)\/(\d+)/);
-    return m ? m[2] : null;
-  }
-
-  function desenhar() {
-    if (!cfg.ligado) {
-      document.querySelectorAll('.bpr-painel, #bpr-resumo').forEach(e => e.remove());
-      return;
-    }
-    document.querySelectorAll('a[href*="-i."], a[href*="/product/"]').forEach(a => {
-      const id = idDoLink(a.getAttribute('href'));
-      if (!id || !itens.has(id)) return;
-      const card = a.closest('li') || a.closest('[data-sqe="item"]') || a.parentElement;
-      if (!card || card.closest('.bpr-painel')) return;
-      let painel = card.querySelector(':scope > .bpr-painel');
-      const it = itens.get(id);
-      const assinatura = id + '|' + it.vendas_mes + '|' + it.preco + '|' + cfg.salvos.has(id);
-      if (painel && painel.dataset.ass === assinatura) return;
-      if (!painel) {
-        painel = document.createElement('div');
-        painel.className = 'bpr-painel';
-        card.appendChild(painel);
-      }
-      painel.dataset.ass = assinatura;
-      painel.innerHTML = htmlPainel(it);
+  function itensNaTela() {
+    const vistos = new Set(), lista = [];
+    document.querySelectorAll('li[data-bpr-id]').forEach(li => {
+      const id = li.dataset.bprId;
+      if (vistos.has(id) || !itens.has(id)) return;
+      vistos.add(id); lista.push(itens.get(id));
     });
-    desenharResumo();
+    return lista;
   }
 
-  let minimizado = false;
-  function desenharResumo() {
-    let box = document.getElementById('bpr-resumo');
-    const lista = ultimaBusca.filter(x => x.preco);
-    if (!lista.length || !/\/search/.test(location.pathname)) { if (box) box.remove(); return; }
-    if (!box) { box = document.createElement('div'); box.id = 'bpr-resumo'; document.body.appendChild(box); }
-    const calcs = lista.map(it => ({ it, c: calc(it) }));
+  function htmlResumo(lista) {
+    const ok = lista.filter(x => x.preco);
+    if (!ok.length) return '';
+    const calcs = ok.map(it => ({ it, c: calc(it) }));
     const total = calcs.reduce((s, x) => s + x.c.liqMes, 0);
     const ord = calcs.slice().sort((a, b) => b.c.liqMes - a.c.liqMes);
     const top5 = ord.slice(0, 5).reduce((s, x) => s + x.c.liqMes, 0);
     const conc = total > 0 ? top5 / total * 100 : 0;
     const vendendo = calcs.filter(x => (x.it.vendas_mes || 0) > 0 && x.c.dias != null);
     const idadeMedia = vendendo.length ? vendendo.reduce((s, x) => s + x.c.dias, 0) / vendendo.length : null;
-    const precoMed = lista.reduce((s, x) => s + x.preco, 0) / lista.length;
+    const novosVendendo = vendendo.filter(x => x.c.dias <= 90).length;
+    const precoMed = ok.reduce((s, x) => s + x.preco, 0) / ok.length;
     const leitura = conc >= 60 ? 'concentrado: poucos levam quase tudo' : conc <= 30 ? 'aberto: vendas bem divididas' : 'equilíbrio intermediário';
-    box.className = minimizado ? 'bpr-min' : '';
-    const html = minimizado
-      ? `<button class="bpr-x" data-bpr-min>▲</button><b>BPR Espião</b> · ${brl0(total)}/mês`
-      : `<button class="bpr-x" data-bpr-min>▼</button>
-        <div class="bpr-marca">BPR ESPIÃO · ${esc(palavraChave() || 'esta página')}</div>
-        <div class="bpr-res-l"><span>Anúncios lidos</span><b>${lista.length}</b></div>
-        <div class="bpr-res-l"><span>Mercado estimado/mês</span><b>${brl0(total)}</b></div>
-        <div class="bpr-res-l"><span>Top 5 concentram</span><b>${conc.toFixed(0)}%</b></div>
-        <div class="bpr-res-l"><span>Preço médio</span><b>${brl(precoMed)}</b></div>
-        <div class="bpr-res-l"><span>Idade média de quem vende</span><b>${idadeMedia != null ? int(idadeMedia) + ' dias' : '—'}</b></div>
-        <div class="bpr-res-nota">Nicho ${leitura}. Valores líquidos das taxas Shopee (${cfg.taxas.origem === 'sistema' ? 'tabela do sistema' : 'tabela padrão'}).</div>`;
-    if (box.__html !== html) { box.__html = html; box.innerHTML = html; }
+    return `
+      <div class="bpr-sec">NICHO · ${esc(palavraChave() || 'esta página')}</div>
+      <div class="bpr-res-l"><span>Anúncios lidos</span><b>${ok.length}</b></div>
+      <div class="bpr-res-l"><span>Mercado estimado/mês</span><b>${brl0(total)}</b></div>
+      <div class="bpr-res-l"><span>Top 5 concentram</span><b>${conc.toFixed(0)}%</b></div>
+      <div class="bpr-res-l"><span>Preço médio</span><b>${brl(precoMed)}</b></div>
+      <div class="bpr-res-l"><span>Idade média de quem vende</span><b>${idadeMedia != null ? int(idadeMedia) + ' dias' : '—'}</b></div>
+      <div class="bpr-res-l"><span>Novos (≤90 dias) vendendo</span><b>${novosVendendo}</b></div>
+      <div class="bpr-res-nota">Nicho ${leitura}.</div>
+      <div class="bpr-sec" style="margin-top:8px">TOP 5 DA PÁGINA</div>
+      ${ord.slice(0, 5).map((x, i) => `<div class="bpr-top" data-bpr-ir="${esc(x.it.item_id)}"><span>${i + 1}. ${esc(x.it.nome.slice(0, 34))}</span><b>${curto(x.c.liqMes)}</b></div>`).join('')}`;
   }
 
+  // posição do painel: na coluna da esquerda, abaixo dos filtros
+  function posicionar(box) {
+    const grade = document.querySelector('li[data-bpr-id]');
+    const lista = grade && grade.closest('ul');
+    const esq = lista ? lista.getBoundingClientRect().left : 0;
+    const filtro = [...document.querySelectorAll('div,aside,section')].find(e => {
+      const r = e.getBoundingClientRect();
+      return r.width > 150 && r.width < 320 && r.right <= esq + 5 && /Enviado De|Filtro|Faixa De Pre/i.test(e.textContent.slice(0, 400)) && e.children.length > 1;
+    });
+    const larg = Math.min(280, esq - 28);
+    if (larg >= 200) {
+      box.classList.remove('bpr-canto');
+      box.style.width = larg + 'px';
+      box.style.left = Math.max(12, esq - larg - 16) + 'px';
+      const fb = filtro ? filtro.getBoundingClientRect().bottom : 0;
+      box.style.top = Math.max(70, fb + 12) + 'px';
+      box.style.maxHeight = (innerHeight - Math.max(70, fb + 12) - 12) + 'px';
+      box.style.right = box.style.bottom = '';
+    } else {
+      box.classList.add('bpr-canto');
+      box.style.left = box.style.top = box.style.width = box.style.maxHeight = '';
+    }
+  }
+
+  function desenhar() {
+    if (!cfg.ligado) {
+      document.querySelectorAll('.bpr-etq, #bpr-lado').forEach(e => e.remove());
+      document.querySelectorAll('li[data-bpr-id]').forEach(li => li.classList.remove('bpr-li'));
+      return;
+    }
+    // etiqueta pequena em cima da foto de cada anúncio
+    document.querySelectorAll('li[data-bpr-id]').forEach(li => {
+      const it = itens.get(li.dataset.bprId);
+      if (!it) return;
+      const c = calc(it);
+      const txt = `${curto(c.liqMes)}/mês · ${it.vendas_mes != null ? int(it.vendas_mes) : '—'} vendas`;
+      let etq = li.querySelector(':scope .bpr-etq');
+      li.classList.add('bpr-li');
+      if (!etq) { etq = document.createElement('div'); etq.className = 'bpr-etq'; li.appendChild(etq); }
+      const cls = 'bpr-etq' + (cfg.salvos.has(it.item_id) ? ' bpr-etq-salvo' : '') + (foco === it.item_id ? ' bpr-etq-foco' : '');
+      if (etq.className !== cls) etq.className = cls;
+      if (etq.textContent !== txt) { etq.textContent = txt; etq.dataset.bprFoco = it.item_id; }
+    });
+
+    const lista = itensNaTela();
+    let box = document.getElementById('bpr-lado');
+    if (!lista.length) { if (box) box.remove(); return; }
+    if (!box) { box = document.createElement('div'); box.id = 'bpr-lado'; document.body.appendChild(box); }
+    if (!foco || !itens.has(foco)) { foco = null; }
+    const html = `<div class="bpr-cab"><span class="bpr-marca">BPR ESPIÃO</span><button class="bpr-x" data-bpr-min>${minimizado ? '▲' : '▼'}</button></div>` +
+      (minimizado ? '' :
+        `<div class="bpr-det">${foco ? htmlDetalhe(itens.get(foco)) : '<div class="bpr-dica">Passe o mouse em um anúncio para ver os números dele aqui. Clique na etiqueta laranja para fixar.</div>'}</div>` +
+        htmlResumo(lista) +
+        `<div class="bpr-res-nota">Taxas: ${cfg.taxas.origem === 'sistema' ? 'tabela da Precificação do sistema' : 'tabela padrão da Shopee'}.</div>`);
+    if (box.__html !== html) { box.__html = html; box.innerHTML = html; }
+    posicionar(box);
+  }
+
+  let minimizado = false;
+
   let timer = null;
-  function agendar() { clearTimeout(timer); timer = setTimeout(desenhar, 250); }
+  function agendar() { clearTimeout(timer); timer = setTimeout(desenhar, 200); }
+  window.addEventListener('scroll', () => { const b = document.getElementById('bpr-lado'); if (b) posicionar(b); }, { passive: true });
+  window.addEventListener('resize', agendar);
+  window.addEventListener('message', ev => { if (ev.source === window && ev.data && ev.data.__bprEspiaoDom) agendar(); });
+
+  document.addEventListener('mouseover', ev => {
+    if (fixado) return;
+    const li = ev.target.closest && ev.target.closest('li[data-bpr-id]');
+    if (!li || li.dataset.bprId === foco || !itens.has(li.dataset.bprId)) return;
+    foco = li.dataset.bprId; agendar();
+  });
 
   document.addEventListener('click', async ev => {
+    const etq = ev.target.closest('.bpr-etq');
+    if (etq) {
+      ev.preventDefault(); ev.stopPropagation();
+      const id = etq.dataset.bprFoco;
+      if (fixado && foco === id) fixado = false; else { foco = id; fixado = true; }
+      minimizado = false; agendar(); return;
+    }
+    const ir = ev.target.closest('[data-bpr-ir]');
+    if (ir) {
+      const li = document.querySelector(`li[data-bpr-id="${CSS.escape(ir.dataset.bprIr)}"]`);
+      foco = ir.dataset.bprIr; fixado = true;
+      if (li) li.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      agendar(); return;
+    }
     const min = ev.target.closest('[data-bpr-min]');
-    if (min) { minimizado = !minimizado; desenharResumo(); return; }
+    if (min) { minimizado = !minimizado; agendar(); return; }
     const b = ev.target.closest('[data-bpr-salvar]');
     if (!b) return;
     ev.preventDefault(); ev.stopPropagation();
@@ -265,9 +324,8 @@
       const r = await enviarBg({ tipo: 'registrar', p: payload(it), salvar: true });
       if (r.ok) cfg.salvos.add(id); else alert('Não consegui salvar no sistema: ' + r.erro);
     }
-    b.disabled = false;
-    document.querySelectorAll('.bpr-painel').forEach(p => { p.dataset.ass = ''; });
-    desenhar();
+    const box = document.getElementById('bpr-lado'); if (box) box.__html = '';
+    agendar();
   }, true);
 
   async function carregarConfig() {
@@ -279,6 +337,4 @@
   chrome.storage.onChanged.addListener(ch => { if (ch.ligado) { cfg.ligado = ch.ligado.newValue !== false; agendar(); } });
 
   carregarConfig();
-  const iniciar = () => new MutationObserver(agendar).observe(document.body, { childList: true, subtree: true });
-  if (document.body) iniciar(); else document.addEventListener('DOMContentLoaded', iniciar);
 })();
