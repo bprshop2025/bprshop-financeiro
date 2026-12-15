@@ -1,0 +1,39 @@
+.bpr-painel {
+  margin: 6px 4px 8px; padding: 8px 9px; border: 1px solid #f3c2b3; border-radius: 8px;
+  background: #fff8f5; font: 11px/1.35 -apple-system, "Segoe UI", Roboto, Arial, sans-serif; color: #333;
+  position: relative; z-index: 2; cursor: default; text-align: left;
+}
+.bpr-topo { display: flex; align-items: center; gap: 4px; margin-bottom: 4px; flex-wrap: wrap; }
+.bpr-marca { font-weight: 700; font-size: 9.5px; letter-spacing: .6px; color: #ee4d2d; }
+.bpr-tag { font-size: 9px; background: #fde68a; color: #92400e; padding: 1px 5px; border-radius: 6px; }
+.bpr-idade { margin-left: auto; font-size: 9.5px; padding: 1px 6px; border-radius: 6px; font-weight: 600; }
+.bpr-novo { background: #dcfce7; color: #166534; }
+.bpr-velho { background: #fef3c7; color: #92400e; }
+.bpr-rot { font-size: 9.5px; text-transform: uppercase; letter-spacing: .4px; color: #777; }
+.bpr-fat { font-size: 16px; font-weight: 700; color: #111; margin: 1px 0; font-variant-numeric: tabular-nums; }
+.bpr-sub { font-size: 10px; color: #666; margin-bottom: 6px; }
+.bpr-grade { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 6px; margin-bottom: 5px; }
+.bpr-grade div { background: #fff; border: 1px solid #f1e1db; border-radius: 6px; padding: 3px 5px; }
+.bpr-grade b { display: block; font-size: 12px; color: #111; font-variant-numeric: tabular-nums; }
+.bpr-grade span { font-size: 9.5px; color: #777; }
+.bpr-loja { font-size: 10px; color: #555; margin-bottom: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bpr-btn {
+  width: 100%; border: 1px solid #ee4d2d; background: #ee4d2d; color: #fff; border-radius: 6px;
+  padding: 4px 0; font: 600 10.5px inherit; cursor: pointer;
+}
+.bpr-btn:hover { opacity: .9; }
+.bpr-btn.bpr-salvo { background: #fff; color: #166534; border-color: #86efac; }
+.bpr-btn:disabled { opacity: .6; cursor: wait; }
+.bpr-nota { font-size: 9px; color: #999; margin-top: 4px; }
+
+#bpr-resumo {
+  position: fixed; right: 16px; bottom: 16px; z-index: 2147483000; width: 260px;
+  background: #fff; border: 1px solid #f3c2b3; border-radius: 10px; box-shadow: 0 6px 24px rgba(0,0,0,.15);
+  padding: 10px 12px; font: 12px/1.4 -apple-system, "Segoe UI", Roboto, Arial, sans-serif; color: #333;
+}
+#bpr-resumo.bpr-min { width: auto; padding: 6px 30px 6px 10px; }
+#bpr-resumo .bpr-marca { margin-bottom: 6px; padding-right: 18px; }
+.bpr-res-l { display: flex; justify-content: space-between; padding: 3px 0; border-bottom: 1px dashed #f1e1db; }
+.bpr-res-l b { font-variant-numeric: tabular-nums; }
+.bpr-res-nota { font-size: 10.5px; color: #777; margin-top: 6px; }
+.bpr-x { position: absolute; top: 5px; right: 6px; border: 0; background: none; cursor: pointer; color: #999; font-size: 11px; }
