@@ -503,6 +503,10 @@ tr:hover td { background: rgba(0,0,0,0.02); }
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="10.5" cy="10.5" r="6.5"/><line x1="15.5" y1="15.5" x2="21" y2="21"/><polyline points="7 12 9.5 9.5 11.5 11.5 14 8.5"/></svg>
       Concorrentes
     </button>
+    <button class="nav-item" onclick="showTab('ofertas',this)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+      Ofertas Relâmpago
+    </button>
   </nav>
   <div class="conn-badge" style="flex-direction:column;align-items:flex-start;gap:4px">
     <div style="display:flex;align-items:center;gap:6px">
@@ -1321,6 +1325,93 @@ tr:hover td { background: rgba(0,0,0,0.02); }
   </div>
 </section>
 
+<section id="tab-ofertas" class="section">
+  <div class="page-header">
+    <div><div class="page-title">⚡ Ofertas Relâmpago</div><div class="page-sub">Ofertas Relâmpago da Loja na Shopee — lista padrão de produtos, conferência da regra dos 7 dias e criação de vários dias de uma vez</div></div>
+    <button class="btn btn-ghost btn-sm" style="width:auto" onclick="ofLoad()">🔄 Atualizar</button>
+  </div>
+
+  <div class="panel" id="of-senha-panel" style="display:none;margin-bottom:1rem;background:var(--yellow-bg,#fef3c7);border-color:rgba(217,119,6,0.3)">
+    <div class="panel-title" style="margin-bottom:6px">🔒 Senha de aprovação</div>
+    <div style="font-size:12.5px;color:#92400e;margin-bottom:10px">É a mesma senha das Avaliações e do Chat. Ela é pedida para salvar a lista, criar, completar ou excluir ofertas.</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+      <input type="password" id="of-senha-input" placeholder="Senha de aprovação" autocomplete="new-password" style="max-width:260px;padding:8px 10px;border:1px solid var(--border2);border-radius:8px;background:var(--bg);color:var(--text);font-family:inherit;font-size:13px" onkeydown="if(event.key==='Enter')ofSalvarSenha()">
+      <button class="btn btn-primary btn-sm" style="width:auto;margin-top:0" onclick="ofSalvarSenha()">Confirmar</button>
+    </div>
+  </div>
+
+  <div class="cards" id="of-cards"></div>
+  <div id="of-alertas"></div>
+
+  <div class="filters" style="margin-bottom:1rem">
+    <button class="filt active" id="of-aba-calendario" onclick="ofTrocarVista('calendario')">📅 Calendário</button>
+    <button class="filt" id="of-aba-lista" onclick="ofTrocarVista('lista')">📋 Lista padrão</button>
+    <button class="filt" id="of-aba-criar" onclick="ofTrocarVista('criar')">➕ Criar ofertas</button>
+  </div>
+
+  <div id="of-view-calendario">
+    <div class="panel" style="padding:0;overflow:hidden">
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Dia</th><th>Situação</th><th>Produtos</th><th>Conferência</th><th></th></tr></thead>
+          <tbody id="of-cal-body"><tr><td colspan="5" class="loading">Carregando...</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+    <div style="font-size:11px;color:var(--text2);margin-top:8px">Cada oferta vale o dia inteiro (00h às 24h). "Completar" adiciona à oferta os produtos ativos da lista padrão que estão faltando nela, com o preço e o estoque da lista.</div>
+  </div>
+
+  <div id="of-view-lista" style="display:none">
+    <div class="panel" style="margin-bottom:1rem">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between">
+        <div style="font-size:12.5px;color:var(--text2);max-width:640px">
+          A <b style="color:var(--text)">lista padrão</b> é usada para criar e completar as ofertas. A coluna <b style="color:var(--text)">Regra 7 dias</b> compara o preço da oferta com o menor preço das <b style="color:var(--text)">campanhas de desconto</b> dos últimos 7 dias. A Shopee só aceita se a oferta for <b>menor</b>. Ofertas relâmpago anteriores não contam.
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap" id="of-lista-botoes">
+          <button class="btn btn-ghost btn-sm" style="width:auto" onclick="ofSugerirPrecos()">💡 Ajustar preços que não passam</button>
+          <button class="btn btn-ghost btn-sm" style="width:auto" onclick="ofSugerirEstoque()">📦 Sugerir estoque pelas vendas</button>
+          <button class="btn btn-primary btn-sm" style="width:auto;margin-top:0" onclick="ofSalvarLista()">💾 Salvar lista</button>
+        </div>
+      </div>
+      <div id="of-lista-sujo" style="display:none;margin-top:10px;font-size:12.5px;color:#92400e">✏️ Há alterações não salvas.</div>
+    </div>
+
+    <div class="panel" style="padding:0;overflow:hidden">
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Ativo</th><th>Produto</th><th>Preço normal</th><th>Preço oferta</th><th>Regra 7 dias</th><th>Lucro na oferta</th><th>Estoque oferta</th><th>Estoque</th><th>Vendas/dia</th><th></th></tr></thead>
+          <tbody id="of-lista-body"><tr><td colspan="10" class="loading">Carregando...</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="panel" style="margin-top:1rem">
+      <div class="panel-title" style="margin-bottom:8px">➕ Adicionar produto à lista</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <input type="text" id="of-add-item" placeholder="Código do anúncio (item_id)" style="max-width:240px;padding:7px 10px;border:1px solid var(--border2);border-radius:8px;background:var(--bg);color:var(--text);font-family:inherit;font-size:13px" onkeydown="if(event.key==='Enter')ofBuscarProduto()">
+        <button class="btn btn-ghost btn-sm" style="width:auto" onclick="ofBuscarProduto()">Buscar</button>
+        <span style="font-size:11.5px;color:var(--text2)">O código é o número no fim do link do anúncio na Shopee (depois do último ponto).</span>
+      </div>
+      <div id="of-add-resultado" style="margin-top:10px"></div>
+    </div>
+    <div style="font-size:11px;color:var(--text2);margin-top:8px">Lucro na oferta = preço da oferta − custo − embalagem − comissão e taxa fixa da Shopee − imposto, pelos dados da Precificação (produto vinculado pelo código da Shopee). Vendas/dia = média dos últimos 14 dias do anúncio inteiro.</div>
+  </div>
+
+  <div id="of-view-criar" style="display:none">
+    <div class="panel">
+      <div class="panel-title" style="margin-bottom:6px">Dias livres na Shopee</div>
+      <div style="font-size:12.5px;color:var(--text2);margin-bottom:10px">Marque os dias e o sistema cria uma oferta em cada um com os produtos <b style="color:var(--text)">ativos</b> da lista padrão. Atenção às campanhas de desconto: se você criar ou baixar um desconto, o preço da oferta precisa ficar abaixo dele por 7 dias.</div>
+      <div id="of-dias-livres"><div class="loading">Carregando...</div></div>
+      <div id="of-criar-resumo" style="margin-top:12px;font-size:12.5px"></div>
+      <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn btn-ghost btn-sm" style="width:auto" onclick="ofMarcarTodos(true)">Marcar todos</button>
+        <button class="btn btn-ghost btn-sm" style="width:auto" onclick="ofMarcarTodos(false)">Desmarcar</button>
+        <button class="btn btn-primary btn-sm" style="width:auto;margin-top:0" id="of-btn-criar" onclick="ofCriarDias()">⚡ Criar ofertas nos dias marcados</button>
+      </div>
+    </div>
+    <div id="of-criar-resultado"></div>
+  </div>
+</section>
 
 </main>
 </div>
@@ -1380,6 +1471,7 @@ function showTab(id, btn) {
   if (id === 'lucroproduto') lpLoad();
   if (id === 'avaliacoes') avLoad();
   if (id === 'chat') chLoad();
+  if (id === 'ofertas' && typeof ofLoad === 'function' && !window._ofCarregado) { window._ofCarregado = true; ofLoad(); }
   if (id === 'concorrentes') { ccLoad(); if (document.getElementById('cc-view-nichos').style.display !== 'none') nvLoad(); }
 }
 
@@ -5194,6 +5286,469 @@ window.addEventListener('load', function () {
     toast('Removido da lista');
     nvRender();
   };
+})();
+</script>
+
+<script>
+// ===================== OFERTAS RELÂMPAGO (Shopee Shop Flash Sale) =====================
+(function () {
+  var OF_FN_URL = SUPABASE_URL + '/functions/v1/shopee-ofertas';
+  var of = null;            // resposta do painel
+  var ofLista = [];         // cópia editável da lista padrão
+  var ofSujo = false;
+  var ofVista = 'calendario';
+  var ofAberta = null;      // flash_sale_id expandido no calendário
+  var ofFaixas = [], ofImposto = 0;
+  var ofOcupado = false;
+
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function brl(v) { if (v == null || isNaN(v)) return '—'; return (v < 0 ? '− ' : '') + 'R$ ' + Math.abs(Number(v)).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function num(v) { if (v === null || v === undefined || v === '') return null; var s = String(v).trim().replace('R$', '').replace(/\s/g, ''); if (s.indexOf(',') > -1) s = s.replace(/\./g, '').replace(',', '.'); var n = parseFloat(s); return isNaN(n) ? null : n; }
+  function chave(l) { return l.item_id + ':' + (Number(l.model_id) || 0); }
+  function dia(ts) { return new Date(ts * 1000).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo', weekday: 'short', day: '2-digit', month: '2-digit' }).replace('.', ''); }
+  function nomeCurto(n) { n = n || ''; return n.length > 60 ? n.slice(0, 60) + '…' : n; }
+  function podeEditar() { return typeof isAdmin === 'function' ? isAdmin() : true; }
+
+  function taxa(p) {
+    if (!ofFaixas.length || !p) return 0;
+    var f = ofFaixas[ofFaixas.length - 1];
+    for (var i = 0; i < ofFaixas.length; i++) {
+      var x = ofFaixas[i], min = Number(x.valor_minimo) || 0, max = x.valor_maximo == null ? Infinity : Number(x.valor_maximo);
+      if (p >= min && p <= max) { f = x; break; }
+    }
+    return p * (Number(f.comissao_percentual) || 0) / 100 + (Number(f.taxa_fixa) || 0) + p * (Number(f.frete_percentual) || 0) / 100;
+  }
+  function produtoDe(itemId) { return ((of && of.produtos) || []).find(function (p) { return String(p.shopee_item_id) === String(itemId); }); }
+  function lucro(itemId, preco) {
+    var p = produtoDe(itemId);
+    if (!p || !preco) return null;
+    var v = preco - (Number(p.custo) || 0) - (Number(p.embalagem) || 0) - taxa(preco) - preco * ofImposto / 100;
+    return { valor: v, pct: v / preco * 100 };
+  }
+
+  // último dado conhecido do produto (preço normal e estoque) nas ofertas mais recentes
+  function infoAtual(l) {
+    var k = chave(l), achou = null;
+    ((of && of.ofertas) || []).forEach(function (o) {
+      (o.itens || []).forEach(function (i) { if (chave(i) === k) achou = i; });
+    });
+    return achou;
+  }
+  // A Shopee exige preço de oferta MENOR que o menor preço de campanha de desconto dos últimos 7 dias
+  // (as ofertas relâmpago anteriores não contam — conferido com a oferta de 22/12: 48 de 48 acertos).
+  function menor7d(l) {
+    var m = of && of.menor_desconto_7d; if (!m) return undefined;
+    var k = chave(l);
+    if (m[k] !== undefined) return m[k];
+    if (m[l.item_id + ':*'] !== undefined) return m[l.item_id + ':*'];
+    return undefined;
+  }
+  function vendasDia(itemId) {
+    var v = ((of && of.vendas) || []).find(function (x) { return String(x.item_id) === String(itemId); });
+    return v ? Number(v.qtd_14d) / 14 : 0;
+  }
+  function regra(l) {
+    var m = menor7d(l), p = num(l.preco_oferta);
+    if (m === undefined) return { ok: true, txt: 'Sem desconto em 7 dias' };
+    if (p !== null && p < m - 0.0001) return { ok: true, txt: 'Desconto ' + brl(m) };
+    return { ok: false, menor: m, txt: 'Precisa < ' + brl(m) };
+  }
+
+  // ---------- comunicação com a função ----------
+  async function chamar(body, comSenha) {
+    if (comSenha) {
+      var pin = sessionStorage.getItem('bpr_av_pin');
+      if (!pin) { document.getElementById('of-senha-panel').style.display = 'block'; toast('Digite a senha de aprovação.', 'error'); return null; }
+      body.pin = pin;
+    }
+    try {
+      var r = await fetch(OF_FN_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + SUPABASE_KEY, 'apikey': SUPABASE_KEY }, body: JSON.stringify(body) });
+      var d = await r.json();
+      if (d && d.auth === false) {
+        sessionStorage.removeItem('bpr_av_pin');
+        var msgs = { senha_incorreta: 'Senha de aprovação incorreta.', senha_nao_definida: 'A senha de aprovação ainda não foi criada (crie na aba Avaliações).', bloqueado_temporariamente: 'Muitas tentativas erradas. Tente de novo em 15 minutos.', senha_necessaria: 'Digite a senha de aprovação.' };
+        toast(msgs[d.motivo] || 'Não autorizado.', 'error');
+        document.getElementById('of-senha-panel').style.display = 'block';
+        return null;
+      }
+      if (d && d.error && !d.ok) { toast('Erro: ' + d.error, 'error'); return null; }
+      return d;
+    } catch (e) { toast('Erro de conexão: ' + e.message, 'error'); return null; }
+  }
+
+  window.ofSalvarSenha = function () {
+    var inp = document.getElementById('of-senha-input');
+    var pin = (inp.value || '').trim();
+    if (pin.length < 6) { toast('A senha tem pelo menos 6 caracteres.', 'error'); return; }
+    sessionStorage.setItem('bpr_av_pin', pin);
+    inp.value = '';
+    document.getElementById('of-senha-panel').style.display = 'none';
+    toast('Senha guardada até fechar a aba do navegador.');
+  };
+
+  // ---------- carregar ----------
+  window.ofLoad = async function () {
+    if (ofSujo && !confirm('Há alterações não salvas na lista padrão. Atualizar vai descartá-las. Continuar?')) return;
+    document.getElementById('of-cal-body').innerHTML = '<tr><td colspan="5" class="loading">Consultando a Shopee... (leva alguns segundos)</td></tr>';
+    document.getElementById('of-cards').innerHTML = '';
+    try {
+      var r = await Promise.all([
+        chamar({ action: 'painel', dias: 30 }, false),
+        sb.from('taxas_plataforma').select('*').eq('plataforma', 'Shopee').order('valor_minimo'),
+        sb.from('config_precificacao').select('imposto_pct').eq('marketplace', 'Shopee')
+      ]);
+      if (!r[0]) { document.getElementById('of-cal-body').innerHTML = '<tr><td colspan="5" class="empty">Não foi possível carregar.</td></tr>'; return; }
+      of = r[0];
+      ofFaixas = (r[1] && r[1].data) || [];
+      ofImposto = Number((((r[2] && r[2].data) || [])[0] || {}).imposto_pct) || 0;
+      ofLista = (of.lista || []).map(function (l) { return Object.assign({}, l); });
+      ofSujo = false;
+      ofRender();
+    } catch (e) {
+      document.getElementById('of-cal-body').innerHTML = '<tr><td colspan="5" class="empty">Erro: ' + esc(e.message || e) + '</td></tr>';
+    }
+  };
+
+  window.ofTrocarVista = function (v) {
+    ofVista = v;
+    ['calendario', 'lista', 'criar'].forEach(function (x) {
+      document.getElementById('of-view-' + x).style.display = x === v ? 'block' : 'none';
+      document.getElementById('of-aba-' + x).classList.toggle('active', x === v);
+    });
+  };
+
+  // ---------- conferência de uma oferta contra a lista padrão ----------
+  function conferir(o) {
+    var ativos = ofLista.filter(function (l) { return l.ativo; });
+    var itensOferta = {};
+    (o.itens || []).forEach(function (i) { itensOferta[String(i.item_id)] = true; });
+    var faltando = {};
+    ativos.forEach(function (l) { if (!itensOferta[String(l.item_id)]) faltando[String(l.item_id)] = l.item_nome || ('Produto ' + l.item_id); });
+    var semEstoque = (o.itens || []).filter(function (i) { return Number(i.status) === 1 && Number(i.estoque) <= 0; });
+    var poucoEstoque = (o.itens || []).filter(function (i) { return Number(i.status) === 1 && Number(i.estoque) > 0 && Number(i.estoque_oferta) <= 3; });
+    var recusados = (o.itens || []).filter(function (i) { return Number(i.status) !== 1; });
+    return { faltando: Object.keys(faltando).map(function (k) { return faltando[k]; }), semEstoque: semEstoque, poucoEstoque: poucoEstoque, recusados: recusados };
+  }
+
+  function ofRender() {
+    if (!of) return;
+    var agora = of.agora;
+    var futuras = (of.ofertas || []).filter(function (o) { return Number(o.end_time) > agora; });
+    var livres = (of.horarios_livres || []);
+    var limite14 = agora + 14 * 86400;
+    var livres14 = livres.filter(function (h) { return Number(h.start_time) < limite14; });
+    var comAlerta = 0;
+    futuras.forEach(function (o) { var c = conferir(o); if (c.faltando.length || c.semEstoque.length) comAlerta++; });
+    var ultima = futuras.length ? futuras[futuras.length - 1] : null;
+    var ativos = ofLista.filter(function (l) { return l.ativo; });
+    var produtosAtivos = {}; ativos.forEach(function (l) { produtosAtivos[l.item_id] = 1; });
+    var naoPassam = ativos.filter(function (l) { return !regra(l).ok; }).length;
+
+    document.getElementById('of-cards').innerHTML =
+      '<div class="card"><div class="card-label">Ofertas agendadas até</div><div class="card-value" style="font-size:20px">' + (ultima ? esc(dia(Number(ultima.start_time))) : '—') + '</div><div class="card-sub">' + futuras.length + ' oferta(s) de hoje em diante</div></div>' +
+      '<div class="card ' + (livres14.length ? 'red' : 'green') + '"><div class="card-label">Dias sem oferta (14 dias)</div><div class="card-value">' + livres14.length + '</div><div class="card-sub">' + (livres14.length ? 'Crie na aba "Criar ofertas"' : 'Tudo coberto') + '</div></div>' +
+      '<div class="card ' + (comAlerta ? 'red' : 'green') + '"><div class="card-label">Ofertas com alerta</div><div class="card-value">' + comAlerta + '</div><div class="card-sub">Produto faltando ou sem estoque</div></div>' +
+      '<div class="card"><div class="card-label">Lista padrão</div><div class="card-value">' + Object.keys(produtosAtivos).length + '</div><div class="card-sub">produtos ativos' + (naoPassam ? ' · <span style="color:var(--red)">' + naoPassam + ' variação(ões) fora da regra</span>' : '') + '</div></div>';
+
+    var alertas = [];
+    if (of.erro_horarios) alertas.push('Não consegui consultar os horários livres: ' + esc(of.erro_horarios));
+    if (of.erro_desconto) alertas.push('Não consegui consultar todas as campanhas de desconto, então a coluna "Regra 7 dias" pode estar incompleta: ' + esc(of.erro_desconto));
+    document.getElementById('of-alertas').innerHTML = alertas.map(function (a) { return '<div class="panel" style="background:var(--red-bg);border-color:rgba(220,38,38,0.25);font-size:12.5px;color:var(--red)">⚠️ ' + a + '</div>'; }).join('');
+
+    ofRenderCalendario();
+    ofRenderLista();
+    ofRenderCriar();
+    if (!podeEditar()) {
+      ['of-lista-botoes', 'of-btn-criar'].forEach(function (id) { var e = document.getElementById(id); if (e) e.style.display = 'none'; });
+    }
+  }
+
+  // ---------- calendário ----------
+  function ofRenderCalendario() {
+    var agora = of.agora;
+    var linhas = [];
+    (of.ofertas || []).filter(function (o) { return Number(o.end_time) > agora; }).forEach(function (o) { linhas.push({ t: Number(o.start_time), o: o }); });
+    (of.horarios_livres || []).forEach(function (h) { linhas.push({ t: Number(h.start_time), livre: h }); });
+    linhas.sort(function (a, b) { return a.t - b.t; });
+    if (!linhas.length) { document.getElementById('of-cal-body').innerHTML = '<tr><td colspan="5" class="empty">Nenhuma oferta ou dia livre encontrado.</td></tr>'; return; }
+
+    var html = linhas.map(function (ln) {
+      if (ln.livre) {
+        return '<tr><td><b>' + esc(dia(ln.t)) + '</b></td><td><span class="badge badge-red">Sem oferta</span></td><td>—</td>' +
+          '<td style="font-size:12px;color:var(--red)">Dia livre na Shopee</td>' +
+          '<td style="text-align:right">' + (podeEditar() ? '<button class="btn btn-ghost btn-sm" style="width:auto" onclick="ofTrocarVista(\'criar\')">Criar</button>' : '') + '</td></tr>';
+      }
+      var o = ln.o, c = conferir(o);
+      var emAndamento = Number(o.type) === 2;
+      var badge = emAndamento ? '<span class="badge badge-green">Em andamento</span>' : '<span class="badge badge-gray">Agendada</span>';
+      var conf = [];
+      if (c.faltando.length) conf.push('<span style="color:var(--red)">Faltam ' + c.faltando.length + ' da lista: ' + esc(c.faltando.map(nomeCurto).map(function (n) { return n.split(' ').slice(0, 3).join(' '); }).join(', ')) + '</span>');
+      if (c.semEstoque.length) conf.push('<span style="color:var(--red)">' + c.semEstoque.length + ' sem estoque</span>');
+      if (c.poucoEstoque.length) conf.push('<span style="color:#b45309">' + c.poucoEstoque.length + ' com estoque de oferta ≤ 3</span>');
+      if (c.recusados.length) conf.push('<span style="color:var(--text2)">' + c.recusados.length + ' variação(ões) desativada(s)</span>');
+      if (!conf.length) conf.push('<span style="color:var(--green)">✅ Tudo certo</span>');
+      var acoes = '<button class="btn btn-ghost btn-sm" style="width:auto" onclick="ofAbrir(' + o.flash_sale_id + ')">' + (ofAberta === o.flash_sale_id ? 'Fechar' : 'Ver produtos') + '</button>';
+      if (podeEditar() && c.faltando.length) acoes += ' <button class="btn btn-ghost btn-sm" style="width:auto" onclick="ofCompletar(' + o.flash_sale_id + ')">Completar</button>';
+      if (podeEditar() && !emAndamento) acoes += ' <button class="btn btn-ghost btn-sm" style="width:auto;color:var(--red)" onclick="ofExcluir(' + o.flash_sale_id + ',\'' + esc(dia(ln.t)) + '\')">Excluir</button>';
+      var tr = '<tr><td><b>' + esc(dia(ln.t)) + '</b></td><td>' + badge + '</td><td style="font-family:\'DM Mono\',monospace">' + (o.enabled_item_count != null ? o.enabled_item_count : '—') + '</td>' +
+        '<td style="font-size:12px;line-height:1.5">' + conf.join('<br>') + '</td><td style="text-align:right;white-space:nowrap">' + acoes + '</td></tr>';
+      if (ofAberta === o.flash_sale_id) tr += '<tr><td colspan="5" style="background:var(--bg3);padding:10px 14px">' + detalheOferta(o) + '</td></tr>';
+      return tr;
+    }).join('');
+    document.getElementById('of-cal-body').innerHTML = html;
+  }
+
+  function detalheOferta(o) {
+    var nomes = of.nomes || {};
+    var itens = (o.itens || []).slice().sort(function (a, b) { return String(nomes[a.item_id] || '').localeCompare(String(nomes[b.item_id] || '')); });
+    if (!itens.length) return '<div class="empty" style="padding:1rem">Nenhum produto nesta oferta.</div>';
+    return '<table style="font-size:12px"><thead><tr><th>Produto</th><th>Variação</th><th>Preço normal</th><th>Preço oferta</th><th>Desconto</th><th>Estoque oferta</th><th>Estoque</th><th>Situação</th></tr></thead><tbody>' +
+      itens.map(function (i) {
+        var ok = Number(i.status) === 1;
+        var desc = i.preco_normal ? Math.round((1 - i.preco_oferta / i.preco_normal) * 100) + '%' : '—';
+        var sit = !ok ? '<span style="color:var(--text2)">Desativada' + (i.recusa ? ': ' + esc(i.recusa) : '') + '</span>' : (Number(i.estoque) <= 0 ? '<span style="color:var(--red)">Sem estoque</span>' : (Number(i.estoque_oferta) <= 3 ? '<span style="color:#b45309">Estoque de oferta baixo</span>' : '<span style="color:var(--green)">Ativa</span>'));
+        return '<tr><td>' + esc(nomeCurto(nomes[i.item_id] || ('Produto ' + i.item_id))) + '</td><td>' + esc(i.model_nome || '—') + '</td><td>' + brl(i.preco_normal) + '</td><td><b>' + brl(i.preco_oferta) + '</b></td><td>' + desc + '</td><td>' + (i.estoque_oferta != null ? i.estoque_oferta : '—') + '</td><td>' + (i.estoque != null ? i.estoque : '—') + '</td><td>' + sit + '</td></tr>';
+      }).join('') + '</tbody></table>';
+  }
+
+  window.ofAbrir = function (id) { ofAberta = ofAberta === id ? null : id; ofRenderCalendario(); };
+
+  window.ofCompletar = async function (id) {
+    if (ofOcupado) return;
+    if (ofSujo) { toast('Salve a lista padrão antes de completar a oferta.', 'error'); return; }
+    if (!confirm('Adicionar a esta oferta os produtos ativos da lista padrão que estão faltando nela?')) return;
+    ofOcupado = true;
+    var d = await chamar({ action: 'completar', flash_sale_id: id }, true);
+    ofOcupado = false;
+    if (!d) return;
+    mostrarResultado([{ ok: true, flash_sale_id: id, enviados: d.enviados, recusados: d.recusados || [], erros: d.erros || [], produtos_na_oferta: d.produtos_na_oferta, mensagem: d.mensagem }], 'Completar oferta');
+    await ofLoad();
+    ofTrocarVista('criar');
+  };
+
+  window.ofExcluir = async function (id, quando) {
+    if (ofOcupado) return;
+    if (!confirm('Excluir a oferta de ' + quando + ' na Shopee? Isso não pode ser desfeito (o dia fica livre para criar de novo).')) return;
+    ofOcupado = true;
+    var d = await chamar({ action: 'excluir', flash_sale_id: id }, true);
+    ofOcupado = false;
+    if (!d) return;
+    toast('Oferta excluída.');
+    await ofLoad();
+  };
+
+  // ---------- lista padrão ----------
+  function ofRenderLista() {
+    var body = document.getElementById('of-lista-body');
+    if (!ofLista.length) { body.innerHTML = '<tr><td colspan="10" class="empty">A lista está vazia. Adicione produtos abaixo.</td></tr>'; return; }
+    var grupos = {}, ordem = [];
+    ofLista.forEach(function (l, idx) { var k = String(l.item_id); if (!grupos[k]) { grupos[k] = []; ordem.push(k); } grupos[k].push(idx); });
+    ordem.sort(function (a, b) { return String(ofLista[grupos[a][0]].item_nome || '').localeCompare(String(ofLista[grupos[b][0]].item_nome || '')); });
+    var ed = podeEditar();
+    var inp = 'padding:5px 7px;border:1px solid var(--border2);border-radius:6px;background:var(--bg);color:var(--text);font-family:\'DM Mono\',monospace;font-size:12.5px';
+    var html = '';
+    ordem.forEach(function (k) {
+      var idxs = grupos[k], primeiro = ofLista[idxs[0]];
+      var vd = vendasDia(primeiro.item_id);
+      html += '<tr style="background:var(--bg3)"><td colspan="8" style="font-weight:500;font-size:12.5px">' + esc(nomeCurto(primeiro.item_nome || ('Produto ' + primeiro.item_id))) +
+        ' <span style="color:var(--text3);font-weight:400;font-size:11px">#' + primeiro.item_id + (produtoDe(primeiro.item_id) ? '' : ' · sem vínculo na Precificação') + '</span></td>' +
+        '<td style="font-family:\'DM Mono\',monospace;font-size:12px">' + (vd ? vd.toFixed(1).replace('.', ',') : '0') + '</td><td></td></tr>';
+      idxs.forEach(function (i) {
+        var l = ofLista[i], info = infoAtual(l), rg = regra(l), p = num(l.preco_oferta), lc = lucro(l.item_id, p);
+        var estoque = info ? info.estoque : null;
+        var avisoEst = (estoque != null && Number(l.estoque_oferta) > Number(estoque)) ? ' <span title="Maior que o estoque" style="color:var(--red)">⚠</span>' : '';
+        html += '<tr style="' + (l.ativo ? '' : 'opacity:.55') + '">' +
+          '<td><input type="checkbox" ' + (l.ativo ? 'checked' : '') + (ed ? '' : ' disabled') + ' onchange="ofEditar(' + i + ',\'ativo\',this.checked)"></td>' +
+          '<td style="font-size:12.5px">' + esc(l.model_nome || 'Único') + (l.observacao ? '<div style="font-size:11px;color:var(--text2)">' + esc(l.observacao) + '</div>' : '') + '</td>' +
+          '<td style="font-family:\'DM Mono\',monospace;font-size:12px">' + brl(info ? info.preco_normal : null) + '</td>' +
+          '<td><input type="text" value="' + esc(String(l.preco_oferta).replace('.', ',')) + '" style="width:80px;' + inp + '"' + (ed ? '' : ' disabled') + ' onchange="ofEditar(' + i + ',\'preco_oferta\',this.value)"></td>' +
+          '<td style="font-size:11.5px;color:' + (rg.ok ? 'var(--green)' : 'var(--red)') + '">' + (rg.ok ? '✅ ' : '❌ ') + esc(rg.txt) + '</td>' +
+          '<td style="font-family:\'DM Mono\',monospace;font-size:12px;color:' + (lc ? (lc.valor >= 0 ? 'var(--green)' : 'var(--red)') : 'var(--text3)') + '">' + (lc ? brl(lc.valor) + ' <span style="font-size:10.5px">(' + lc.pct.toFixed(0) + '%)</span>' : '—') + '</td>' +
+          '<td><input type="number" min="1" value="' + esc(l.estoque_oferta) + '" style="width:64px;' + inp + '"' + (ed ? '' : ' disabled') + ' onchange="ofEditar(' + i + ',\'estoque_oferta\',this.value)">' + avisoEst + '</td>' +
+          '<td style="font-family:\'DM Mono\',monospace;font-size:12px">' + (estoque != null ? estoque : '—') + '</td>' +
+          '<td></td>' +
+          '<td style="text-align:right">' + (ed ? '<button class="btn btn-ghost btn-sm" style="width:auto;color:var(--red)" title="Tirar da lista" onclick="ofRemover(' + i + ')">✕</button>' : '') + '</td></tr>';
+      });
+    });
+    body.innerHTML = html;
+    document.getElementById('of-lista-sujo').style.display = ofSujo ? 'block' : 'none';
+  }
+
+  function marcarSujo() { ofSujo = true; document.getElementById('of-lista-sujo').style.display = 'block'; }
+
+  window.ofEditar = function (i, campo, valor) {
+    var l = ofLista[i]; if (!l) return;
+    if (campo === 'ativo') l.ativo = !!valor;
+    else if (campo === 'preco_oferta') { var n = num(valor); if (n === null || n <= 0) { toast('Preço inválido', 'error'); ofRenderLista(); return; } l.preco_oferta = Math.round(n * 100) / 100; }
+    else if (campo === 'estoque_oferta') { var e = parseInt(valor); if (!(e >= 1)) { toast('Estoque inválido', 'error'); ofRenderLista(); return; } l.estoque_oferta = e; }
+    marcarSujo();
+    ofRenderLista();
+    ofRenderCriar();
+  };
+
+  window.ofRemover = function (i) {
+    var l = ofLista[i]; if (!l) return;
+    if (!confirm('Tirar "' + nomeCurto(l.item_nome) + (l.model_nome ? ' — ' + l.model_nome : '') + '" da lista padrão? (Para só pausar, desmarque "Ativo".)')) return;
+    l._remover = true;
+    ofLista.splice(i, 1);
+    (window._ofRemovidos = window._ofRemovidos || []).push({ item_id: l.item_id, model_id: l.model_id, remover: true });
+    marcarSujo(); ofRenderLista(); ofRenderCriar();
+  };
+
+  window.ofSugerirPrecos = function () {
+    var n = 0;
+    ofLista.forEach(function (l) {
+      if (!l.ativo) return;
+      var rg = regra(l);
+      if (!rg.ok) { l.preco_oferta = Math.round((rg.menor - 0.01) * 100) / 100; n++; }
+    });
+    if (!n) { toast('Todos os preços ativos já passam na regra dos 7 dias.'); return; }
+    marcarSujo(); ofRenderLista(); ofRenderCriar();
+    toast(n + ' preço(s) ajustado(s) para 1 centavo abaixo do menor dos 7 dias. Confira e salve.');
+  };
+
+  window.ofSugerirEstoque = function () {
+    var porItem = {};
+    ofLista.forEach(function (l) { if (l.ativo) (porItem[l.item_id] = porItem[l.item_id] || []).push(l); });
+    var n = 0;
+    Object.keys(porItem).forEach(function (id) {
+      var ls = porItem[id], vd = vendasDia(id);
+      var porVar = Math.ceil((vd * 1.5) / ls.length);
+      ls.forEach(function (l) {
+        var info = infoAtual(l), est = info && info.estoque != null ? Number(info.estoque) : null;
+        var alvo = Math.max(10, porVar);
+        if (est != null) alvo = Math.max(1, Math.min(alvo, est));
+        if (alvo !== Number(l.estoque_oferta)) { l.estoque_oferta = alvo; n++; }
+      });
+    });
+    if (!n) { toast('O estoque de oferta já está de acordo com as vendas.'); return; }
+    marcarSujo(); ofRenderLista();
+    toast(n + ' estoque(s) ajustado(s): 1,5× a média de vendas por dia, no mínimo 10 e no máximo o estoque. Confira e salve.');
+  };
+
+  window.ofSalvarLista = async function () {
+    if (ofOcupado) return;
+    if (!ofSujo) { toast('Nada para salvar.'); return; }
+    var linhas = ofLista.map(function (l) { return { item_id: l.item_id, model_id: l.model_id, item_nome: l.item_nome, model_nome: l.model_nome, preco_oferta: l.preco_oferta, estoque_oferta: l.estoque_oferta, ativo: l.ativo, observacao: l.observacao }; })
+      .concat(window._ofRemovidos || []);
+    ofOcupado = true;
+    var d = await chamar({ action: 'salvar_lista', linhas: linhas }, true);
+    ofOcupado = false;
+    if (!d) return;
+    window._ofRemovidos = [];
+    ofSujo = false;
+    toast('Lista salva (' + d.gravados + ' variação(ões)' + (d.removidos ? ', ' + d.removidos + ' removida(s)' : '') + ').');
+    ofRenderLista();
+  };
+
+  window.ofBuscarProduto = async function () {
+    var id = (document.getElementById('of-add-item').value || '').replace(/\D/g, '');
+    var out = document.getElementById('of-add-resultado');
+    if (!id) { toast('Digite o código do anúncio.', 'error'); return; }
+    out.innerHTML = '<div class="loading" style="padding:.5rem">Buscando na Shopee...</div>';
+    var d = await chamar({ action: 'buscar_produto', item_id: id }, false);
+    if (!d || !d.produto) { out.innerHTML = ''; return; }
+    var p = d.produto;
+    window._ofProdutoBuscado = p;
+    out.innerHTML = '<div style="font-size:12.5px;margin-bottom:6px"><b>' + esc(p.item_nome) + '</b></div>' +
+      '<table style="font-size:12px"><thead><tr><th>Variação</th><th>Preço atual</th><th>Estoque</th></tr></thead><tbody>' +
+      p.variacoes.map(function (v) { return '<tr><td>' + esc(v.model_nome || 'Único') + '</td><td>' + brl(v.preco) + '</td><td>' + (v.estoque != null ? v.estoque : '—') + '</td></tr>'; }).join('') +
+      '</tbody></table><div style="display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap"><span style="font-size:12px;color:var(--text2)">Desconto inicial:</span>' +
+      '<input type="number" id="of-add-desc" value="20" min="1" max="90" style="width:60px;padding:5px 7px;border:1px solid var(--border2);border-radius:6px;background:var(--bg);color:var(--text);font-size:12.5px"> %' +
+      '<button class="btn btn-primary btn-sm" style="width:auto;margin-top:0" onclick="ofIncluirProduto()">Incluir na lista</button></div>';
+  };
+
+  window.ofIncluirProduto = function () {
+    var p = window._ofProdutoBuscado; if (!p) return;
+    var desc = Math.min(90, Math.max(1, parseInt(document.getElementById('of-add-desc').value) || 20));
+    var n = 0;
+    p.variacoes.forEach(function (v) {
+      var existe = ofLista.find(function (l) { return String(l.item_id) === String(p.item_id) && Number(l.model_id) === Number(v.model_id); });
+      if (existe || !v.preco) return;
+      ofLista.push({ item_id: p.item_id, model_id: v.model_id, item_nome: p.item_nome, model_nome: v.model_nome, preco_oferta: Math.round(v.preco * (1 - desc / 100) * 100) / 100,
+        estoque_oferta: v.estoque != null ? Math.max(1, Math.min(10, Number(v.estoque))) : 10, ativo: Number(v.estoque) !== 0, observacao: null });
+      n++;
+    });
+    if (!n) { toast('Esse produto já está na lista.'); return; }
+    document.getElementById('of-add-resultado').innerHTML = '';
+    document.getElementById('of-add-item').value = '';
+    marcarSujo(); ofRenderLista(); ofRenderCriar();
+    toast(n + ' variação(ões) incluída(s). Confira os preços e salve a lista.');
+  };
+
+  // ---------- criar ofertas ----------
+  function ofRenderCriar() {
+    var box = document.getElementById('of-dias-livres');
+    if (!of) return;
+    var livres = of.horarios_livres || [];
+    var marcados = {};
+    document.querySelectorAll('.of-dia:checked').forEach(function (c) { marcados[c.value] = 1; });
+    box.innerHTML = livres.length ? '<div style="display:flex;flex-wrap:wrap;gap:8px">' + livres.map(function (h) {
+      return '<label style="display:flex;align-items:center;gap:6px;border:1px solid var(--border2);border-radius:8px;padding:6px 10px;font-size:12.5px;cursor:pointer">' +
+        '<input type="checkbox" class="of-dia" value="' + h.timeslot_id + '"' + (marcados[h.timeslot_id] ? ' checked' : '') + ' onchange="ofResumoCriar()"> ' + esc(dia(Number(h.start_time))) + '</label>';
+    }).join('') + '</div>' : '<div class="empty" style="padding:1rem">Nenhum dia livre nos próximos 30 dias.</div>';
+    ofResumoCriar();
+  }
+
+  window.ofResumoCriar = function () {
+    var el = document.getElementById('of-criar-resumo');
+    var n = document.querySelectorAll('.of-dia:checked').length;
+    var ativos = ofLista.filter(function (l) { return l.ativo; });
+    var prods = {}; ativos.forEach(function (l) { prods[l.item_id] = 1; });
+    var foraRegra = ativos.filter(function (l) { return !regra(l).ok; });
+    var txt = '<b>' + n + '</b> dia(s) marcado(s) · <b>' + Object.keys(prods).length + '</b> produto(s) ativo(s) (' + ativos.length + ' variações) na lista padrão.';
+    if (ofSujo) txt += '<div style="color:#92400e;margin-top:6px">✏️ A lista padrão tem alterações não salvas. Salve antes de criar.</div>';
+    if (foraRegra.length) txt += '<div style="color:var(--red);margin-top:6px">❌ ' + foraRegra.length + ' variação(ões) não passam na regra dos 7 dias e devem ser recusadas pela Shopee. Use "Ajustar preços que não passam" na Lista padrão.</div>';
+    el.innerHTML = txt;
+  };
+
+  window.ofMarcarTodos = function (v) { document.querySelectorAll('.of-dia').forEach(function (c) { c.checked = v; }); ofResumoCriar(); };
+
+  window.ofCriarDias = async function () {
+    if (ofOcupado) return;
+    var ids = Array.prototype.map.call(document.querySelectorAll('.of-dia:checked'), function (c) { return Number(c.value); });
+    if (!ids.length) { toast('Marque pelo menos um dia.', 'error'); return; }
+    if (ids.length > 14) { toast('Crie no máximo 14 dias de cada vez.', 'error'); return; }
+    if (ofSujo) { toast('Salve a lista padrão antes de criar.', 'error'); return; }
+    var foraRegra = ofLista.filter(function (l) { return l.ativo && !regra(l).ok; }).length;
+    var msg = 'Criar ' + ids.length + ' oferta(s) na Shopee com os produtos ativos da lista padrão?';
+    if (foraRegra) msg += '\n\nAtenção: ' + foraRegra + ' variação(ões) não passam na regra dos 7 dias e devem ser recusadas.';
+    if (!confirm(msg)) return;
+    ofOcupado = true;
+    var btn = document.getElementById('of-btn-criar'); btn.disabled = true; btn.textContent = 'Criando... (pode levar até 1 minuto)';
+    var d = await chamar({ action: 'criar_dias', timeslot_ids: ids }, true);
+    ofOcupado = false; btn.disabled = false; btn.textContent = '⚡ Criar ofertas nos dias marcados';
+    if (!d) return;
+    var slotDia = {}; (of.horarios_livres || []).forEach(function (h) { slotDia[h.timeslot_id] = Number(h.start_time); });
+    mostrarResultado((d.resultados || []).map(function (r) { r.quando = slotDia[r.timeslot_id] || r.start_time; return r; }), 'Ofertas criadas');
+    var ok = (d.resultados || []).filter(function (r) { return r.ok; }).length;
+    toast(ok + ' de ' + ids.length + ' oferta(s) criada(s).', ok === ids.length ? 'success' : 'error');
+    var guardado = document.getElementById('of-criar-resultado').innerHTML;
+    await ofLoad();
+    document.getElementById('of-criar-resultado').innerHTML = guardado;
+  };
+
+  function nomeDeLinha(itemId, modelId) {
+    var l = ofLista.find(function (x) { return String(x.item_id) === String(itemId) && Number(x.model_id) === Number(modelId || 0); });
+    var nome = (l && l.item_nome) || (of && of.nomes && of.nomes[itemId]) || ('Produto ' + itemId);
+    return nomeCurto(nome) + (l && l.model_nome ? ' — ' + l.model_nome : '');
+  }
+
+  function mostrarResultado(resultados, titulo) {
+    var html = '<div class="panel"><div class="panel-title" style="margin-bottom:10px">' + esc(titulo) + '</div>' + resultados.map(function (r) {
+      var cab = r.quando ? esc(dia(Number(r.quando))) : 'Oferta';
+      if (!r.ok) return '<div style="padding:8px 0;border-top:1px solid var(--border);font-size:12.5px"><b>' + cab + '</b> — <span style="color:var(--red)">não criada: ' + esc(r.erro) + '</span></div>';
+      var linhas = '<div style="padding:8px 0;border-top:1px solid var(--border);font-size:12.5px"><b>' + cab + '</b> — ' +
+        (r.mensagem ? esc(r.mensagem) : '<span style="color:var(--green)">' + (r.produtos_na_oferta != null ? r.produtos_na_oferta + ' produto(s) na oferta' : 'enviada') + '</span>' +
+          (r.recusados && r.recusados.length ? ' · <span style="color:var(--red)">' + r.recusados.length + ' variação(ões) recusada(s)</span>' : ' · nenhuma recusa'));
+      if (r.recusados && r.recusados.length) {
+        linhas += '<ul style="margin:6px 0 0 18px;color:var(--text2);font-size:12px">' + r.recusados.map(function (x) { return '<li>' + esc(nomeDeLinha(x.item_id, x.model_id)) + ': ' + esc(x.motivo) + '</li>'; }).join('') + '</ul>';
+      }
+      if (r.erros && r.erros.length) linhas += '<div style="color:var(--red);font-size:12px;margin-top:4px">Erro ao enviar parte dos produtos: ' + esc(r.erros.join('; ')) + '</div>';
+      return linhas + '</div>';
+    }).join('') + '</div>';
+    document.getElementById('of-criar-resultado').innerHTML = html;
+  }
 })();
 </script>
 
