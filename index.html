@@ -3181,6 +3181,7 @@ async function hjCarregarAtencao(soRender) {
   if (soRender && hjAtencaoCache) { hjRenderAtencao(); return; }
   if (soRender) return;
   hjAtencaoCache = null;
+  const meuTok = (window._hjAtTok = (window._hjAtTok || 0) + 1);
   const contar = st => sb.from('shopee_avaliacoes').select('comment_id', { count: 'exact', head: true }).eq('status', st);
   const pin = sessionStorage.getItem('bpr_av_pin');
   const post = (fn, body) => fetch(SUPABASE_URL + '/functions/v1/' + fn, {
@@ -3188,7 +3189,8 @@ async function hjCarregarAtencao(soRender) {
     body: JSON.stringify(body),
   }).then(r => r.json()).catch(() => null);
   const seguro = p => Promise.resolve(p).catch(() => null);
-  const [avAprovar, avErro, estoque, ultVenda, ultAv, fila, chat, ofertas] = await Promise.all([
+  const ofertasP = post('shopee-ofertas', { action: 'painel', dias: 14 });
+  const [avAprovar, avErro, estoque, ultVenda, ultAv, fila, chat] = await Promise.all([
     seguro(contar('aguardando_aprovacao')),
     seguro(contar('erro')),
     seguro(sb.from('estoque').select('nome,quantidade,estoque_minimo').eq('ativo', true)),
@@ -3196,16 +3198,9 @@ async function hjCarregarAtencao(soRender) {
     seguro(sb.from('shopee_avaliacoes').select('updated_at').order('updated_at', { ascending: false }).limit(1)),
     seguro(sb.from('shopee_boost_fila').select('ativo,ultimo_impulso')),
     pin ? post('shopee-chat', { action: 'status', pin }) : Promise.resolve(null),
-    post('shopee-ofertas', { action: 'painel', dias: 14 }),
   ]);
+  if (meuTok !== window._hjAtTok) return;
   const baixo = ((estoque && estoque.data) || []).filter(e => e.estoque_minimo != null && Number(e.quantidade) <= Number(e.estoque_minimo));
-  let livres = null, ofertaAte = null;
-  if (ofertas && ofertas.agora) {
-    const lim = ofertas.agora + 14 * 86400;
-    livres = (ofertas.horarios_livres || []).filter(h => Number(h.start_time) < lim).length;
-    const fut = (ofertas.ofertas || []).filter(o => Number(o.end_time) > ofertas.agora).sort((a, b) => a.start_time - b.start_time);
-    if (fut.length) ofertaAte = Number(fut[fut.length - 1].start_time);
-  }
   const filaD = (fila && fila.data) || [];
   const ultImp = filaD.map(f => f.ultimo_impulso).filter(Boolean).sort().pop() || null;
   hjAtencaoCache = {
@@ -3213,11 +3208,22 @@ async function hjCarregarAtencao(soRender) {
     avErro: avErro ? avErro.count || 0 : 0,
     baixo,
     chatOk: !!(chat && chat.ok), chatAprovar: chat && chat.ok ? ((chat.contagens || {}).aguardando_aprovacao || 0) : null,
-    livres, ofertaAte,
+    livres: null, ofertaAte: null, ofertasStatus: 'carregando',
     ultVenda: ultVenda && ultVenda.data && ultVenda.data[0] ? ultVenda.data[0].updated_at : null,
     ultAv: ultAv && ultAv.data && ultAv.data[0] ? ultAv.data[0].updated_at : null,
     ultImp, filaAtivos: filaD.filter(f => f.ativo).length,
   };
+  hjRenderAtencao();
+  // ofertas relâmpago: a consulta na Shopee demora, entra depois
+  const ofertas = await ofertasP;
+  if (meuTok !== window._hjAtTok || !hjAtencaoCache) return;
+  if (ofertas && ofertas.agora) {
+    const lim = ofertas.agora + 14 * 86400;
+    hjAtencaoCache.livres = (ofertas.horarios_livres || []).filter(h => Number(h.start_time) < lim).length;
+    const fut = (ofertas.ofertas || []).filter(o => Number(o.end_time) > ofertas.agora).sort((a, b) => a.start_time - b.start_time);
+    if (fut.length) hjAtencaoCache.ofertaAte = Number(fut[fut.length - 1].start_time);
+    hjAtencaoCache.ofertasStatus = 'ok';
+  } else hjAtencaoCache.ofertasStatus = 'erro';
   hjRenderAtencao();
 }
 
@@ -3242,10 +3248,12 @@ function hjRenderAtencao() {
     linha(mA <= 180 ? '' : 'am', 'Respostas de avaliações', 'última ' + hjHa(c.ultAv)),
     linha(c.chatOk ? '' : 'cz', 'Chat da Shopee', c.chatOk ? 'ligado' : 'precisa da senha'),
     linha(mI <= 300 ? '' : 'am', 'Impulsionamento', c.filaAtivos + ' na fila · ' + hjHa(c.ultImp)),
-    linha(c.ofertaAte == null ? 'am' : (c.livres ? 'am' : ''), 'Ofertas relâmpago', c.ofertaAte ? 'agendadas até ' + new Date(c.ofertaAte * 1000).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) : 'sem ofertas futuras'),
+    c.ofertasStatus === 'carregando' ? linha('cz', 'Ofertas relâmpago', 'consultando a Shopee...') :
+      c.ofertasStatus === 'erro' ? linha('cz', 'Ofertas relâmpago', 'não foi possível consultar') :
+      linha(c.ofertaAte == null ? 'am' : (c.livres ? 'am' : ''), 'Ofertas relâmpago', c.ofertaAte ? 'agendadas até ' + new Date(c.ofertaAte * 1000).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) : 'sem ofertas futuras'),
   ];
   document.getElementById('hj-auto').innerHTML = linhas.join('');
-  const alertas = (mV > 30) + (mA > 180) + (mI > 300) + (c.ofertaAte == null || !!c.livres);
+  const alertas = (mV > 30) + (mA > 180) + (mI > 300) + (c.ofertasStatus === 'ok' && (c.ofertaAte == null || !!c.livres));
   document.getElementById('hj-auto-rodape').textContent = alertas ? alertas + ' ponto(s) para conferir' : 'Tudo rodando normalmente';
 }
 
