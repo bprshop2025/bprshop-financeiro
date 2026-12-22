@@ -507,6 +507,10 @@ tr:hover td { background: rgba(0,0,0,0.02); }
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
       Ofertas Relâmpago
     </button>
+    <button class="nav-item" onclick="showTab('impulsionar',this)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><polyline points="17 11 12 6 7 11"/><polyline points="17 18 12 13 7 18"/></svg>
+      Impulsionar
+    </button>
   </nav>
   <div class="conn-badge" style="flex-direction:column;align-items:flex-start;gap:4px">
     <div style="display:flex;align-items:center;gap:6px">
@@ -1413,6 +1417,47 @@ tr:hover td { background: rgba(0,0,0,0.02); }
   </div>
 </section>
 
+<section id="tab-impulsionar" class="section">
+  <div class="page-header">
+    <div><div class="page-title">🚀 Impulsionar</div><div class="page-sub">Impulsionamento automático da Shopee — até 5 produtos ao mesmo tempo, por 4 horas cada. O sistema confere a cada 10 minutos e ocupa as vagas livres: primeiro os fixos, depois quem está há mais tempo sem impulsionar.</div></div>
+    <button class="btn btn-ghost btn-sm" style="width:auto" onclick="imLoad()">🔄 Atualizar</button>
+  </div>
+
+  <div class="panel" id="im-senha-panel" style="display:none;margin-bottom:1rem;background:var(--yellow-bg,#fef3c7);border-color:rgba(217,119,6,0.3)">
+    <div class="panel-title" style="margin-bottom:6px">🔒 Senha de aprovação</div>
+    <div style="font-size:12.5px;color:#92400e;margin-bottom:10px">É a mesma senha das Avaliações, do Chat e das Ofertas. Ela é pedida para alterar a fila ou rodar agora.</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+      <input type="password" id="im-senha-input" placeholder="Senha de aprovação" autocomplete="new-password" style="max-width:260px;padding:8px 10px;border:1px solid var(--border2);border-radius:8px;background:var(--bg);color:var(--text);font-family:inherit;font-size:13px" onkeydown="if(event.key==='Enter')imSalvarSenha()">
+      <button class="btn btn-primary btn-sm" style="width:auto;margin-top:0" onclick="imSalvarSenha()">Confirmar</button>
+    </div>
+  </div>
+
+  <div class="cards" id="im-cards"></div>
+
+  <div class="panel">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+      <div class="panel-title" style="margin-bottom:0">Fila de impulsionamento</div>
+      <button class="btn btn-ghost btn-sm" style="width:auto" id="im-btn-rodar" onclick="imRodar()">⚡ Ocupar vagas livres agora</button>
+    </div>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>Produto</th><th>Situação</th><th style="text-align:center">Fixo</th><th style="text-align:center">Ativo</th><th>Último impulso</th><th style="text-align:right">Vezes</th><th></th></tr></thead>
+        <tbody id="im-body"><tr><td colspan="7" class="loading">Carregando...</td></tr></tbody>
+      </table>
+    </div>
+    <div style="font-size:11px;color:var(--text2);margin-top:8px"><b>Fixo</b> = impulsionado sempre que a vaga dele liberar. <b>Ativo</b> desmarcado = fica na lista, mas sai do rodízio. Com mais de 5 produtos ativos, os que não são fixos se revezam nas vagas que sobrarem.</div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-title" style="margin-bottom:6px">Adicionar produto à fila</div>
+    <div style="font-size:12.5px;color:var(--text2);margin-bottom:10px">Busque pelo nome entre os produtos vendidos nos últimos 90 dias, ou cole o código do anúncio (item_id) da Shopee.</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+      <input type="text" id="im-busca" placeholder="Nome do produto ou código do anúncio" style="flex:1;min-width:240px;padding:8px 10px;border:1px solid var(--border2);border-radius:8px;background:var(--bg);color:var(--text);font-family:inherit;font-size:13px" oninput="imBuscar()" onkeydown="if(event.key==='Enter')imBuscar()">
+    </div>
+    <div id="im-resultados" style="margin-top:10px"></div>
+  </div>
+</section>
+
 </main>
 </div>
 
@@ -1472,6 +1517,7 @@ function showTab(id, btn) {
   if (id === 'avaliacoes') avLoad();
   if (id === 'chat') chLoad();
   if (id === 'ofertas' && typeof ofLoad === 'function' && !window._ofCarregado) { window._ofCarregado = true; ofLoad(); }
+  if (id === 'impulsionar' && typeof imLoad === 'function') imLoad();
   if (id === 'concorrentes') { ccLoad(); if (document.getElementById('cc-view-nichos').style.display !== 'none') nvLoad(); }
 }
 
@@ -5749,6 +5795,189 @@ window.addEventListener('load', function () {
     }).join('') + '</div>';
     document.getElementById('of-criar-resultado').innerHTML = html;
   }
+})();
+</script>
+
+<script>
+// ===================== IMPULSIONAR (Shopee Boost automático) =====================
+(function () {
+  var IM_FN_URL = SUPABASE_URL + '/functions/v1/shopee-boost';
+  var im = null;               // resposta do painel
+  var imProdutos = null;       // produtos vendidos (90 dias) para a busca
+  var imTimer = null;
+
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function nomeCurto(n) { n = n || ''; return n.length > 70 ? n.slice(0, 70) + '…' : n; }
+  function hm(seg) { seg = Math.max(0, Math.round(seg)); var h = Math.floor(seg / 3600), m = Math.floor((seg % 3600) / 60); return (h ? h + 'h ' : '') + m + 'min'; }
+  function dataHora(iso) { if (!iso) return '—'; return new Date(iso).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); }
+
+  async function chamar(body, comSenha) {
+    if (comSenha) {
+      var pin = sessionStorage.getItem('bpr_av_pin');
+      if (!pin) { document.getElementById('im-senha-panel').style.display = 'block'; toast('Digite a senha de aprovação.', 'error'); return null; }
+      body.pin = pin;
+    }
+    try {
+      var r = await fetch(IM_FN_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + SUPABASE_KEY, 'apikey': SUPABASE_KEY }, body: JSON.stringify(body) });
+      var d = await r.json();
+      if (d && d.auth === false) {
+        sessionStorage.removeItem('bpr_av_pin');
+        var msgs = { senha_incorreta: 'Senha de aprovação incorreta.', senha_nao_definida: 'A senha de aprovação ainda não foi criada (crie na aba Avaliações).', bloqueado_temporariamente: 'Muitas tentativas erradas. Tente de novo em 15 minutos.', senha_necessaria: 'Digite a senha de aprovação.' };
+        toast(msgs[d.motivo] || 'Não autorizado.', 'error');
+        document.getElementById('im-senha-panel').style.display = 'block';
+        return null;
+      }
+      if (d && d.error && !d.ok) { toast('Erro: ' + d.error, 'error'); return null; }
+      return d;
+    } catch (e) { toast('Erro de conexão: ' + e.message, 'error'); return null; }
+  }
+
+  window.imSalvarSenha = function () {
+    var inp = document.getElementById('im-senha-input');
+    var pin = (inp.value || '').trim();
+    if (pin.length < 6) { toast('A senha tem pelo menos 6 caracteres.', 'error'); return; }
+    sessionStorage.setItem('bpr_av_pin', pin);
+    inp.value = '';
+    document.getElementById('im-senha-panel').style.display = 'none';
+    toast('Senha guardada até fechar a aba do navegador.');
+  };
+
+  window.imLoad = async function () {
+    document.getElementById('im-body').innerHTML = '<tr><td colspan="7" class="loading">Consultando a Shopee...</td></tr>';
+    var d = await chamar({ action: 'painel' }, false);
+    if (!d) { document.getElementById('im-body').innerHTML = '<tr><td colspan="7" class="loading">Não foi possível carregar.</td></tr>'; return; }
+    im = d; im._lidoEm = Date.now();
+    render();
+    if (imTimer) clearInterval(imTimer);
+    imTimer = setInterval(function () { if (document.getElementById('tab-impulsionar').classList.contains('active')) render(); }, 60000);
+  };
+
+  function restante(itemId) {
+    if (!im) return 0;
+    var x = (im.impulsionados || []).find(function (i) { return String(i.item_id) === String(itemId); });
+    if (!x) return 0;
+    return Number(x.cool_down_second || 0) - (Date.now() - im._lidoEm) / 1000;
+  }
+
+  function render() {
+    var fila = (im && im.fila) || [];
+    var ativosShopee = (im.impulsionados || []).filter(function (i) { return restante(i.item_id) > 0; });
+    var emUso = ativosShopee.length;
+    var proxima = ativosShopee.length ? Math.min.apply(null, ativosShopee.map(function (i) { return restante(i.item_id); })) : 0;
+    var naFila = fila.filter(function (f) { return f.ativo; }).length;
+    var fixos = fila.filter(function (f) { return f.fixo && f.ativo; }).length;
+    document.getElementById('im-cards').innerHTML =
+      '<div class="card ' + (emUso >= 5 ? 'green' : '') + '"><div class="card-label">Vagas em uso</div><div class="card-value">' + emUso + ' / 5</div><div class="card-sub">' + (emUso < 5 ? 'O sistema ocupa em até 10 min' : 'Todas impulsionando') + '</div></div>' +
+      '<div class="card"><div class="card-label">Próxima vaga livre</div><div class="card-value">' + (emUso ? hm(proxima) : 'Agora') + '</div><div class="card-sub">Cada impulso dura 4 horas</div></div>' +
+      '<div class="card"><div class="card-label">Produtos na fila</div><div class="card-value">' + naFila + '</div><div class="card-sub">' + fixos + ' fixo(s) · ' + (naFila - fixos) + ' no rodízio</div></div>' +
+      (im.erro ? '<div class="card red"><div class="card-label">Shopee</div><div class="card-value" style="font-size:14px">' + esc(im.erro) + '</div></div>' : '');
+
+    var ordem = fila.slice().sort(function (a, b) {
+      var ra = restante(a.item_id) > 0 ? 1 : 0, rb = restante(b.item_id) > 0 ? 1 : 0;
+      if (ra !== rb) return rb - ra;
+      if (a.fixo !== b.fixo) return a.fixo ? -1 : 1;
+      if (a.ativo !== b.ativo) return a.ativo ? -1 : 1;
+      var ta = a.ultimo_impulso ? new Date(a.ultimo_impulso).getTime() : 0, tb = b.ultimo_impulso ? new Date(b.ultimo_impulso).getTime() : 0;
+      return ta - tb;
+    });
+    var posFila = 0;
+    var html = ordem.map(function (f) {
+      var r = restante(f.item_id), sit;
+      if (r > 0) sit = '<span class="badge badge-green">🚀 Impulsionando · faltam ' + hm(r) + '</span>';
+      else if (!f.ativo) sit = '<span class="badge" style="background:var(--bg3,#eee);color:var(--text2)">Pausado</span>';
+      else { posFila++; sit = '<span class="badge badge-sh">Na fila · ' + posFila + 'º</span>'; }
+      if (f.ultimo_erro) sit += '<div style="color:var(--red);font-size:11px;margin-top:3px">' + esc(f.ultimo_erro) + '</div>';
+      return '<tr>' +
+        '<td><div style="font-weight:500">' + esc(nomeCurto(f.nome)) + '</div><div style="font-size:11px;color:var(--text2)">' + esc(f.item_id) + '</div></td>' +
+        '<td>' + sit + '</td>' +
+        '<td style="text-align:center"><input type="checkbox" ' + (f.fixo ? 'checked' : '') + ' onchange="imAlterar(' + f.item_id + ',\'fixo\',this.checked)"></td>' +
+        '<td style="text-align:center"><input type="checkbox" ' + (f.ativo ? 'checked' : '') + ' onchange="imAlterar(' + f.item_id + ',\'ativo\',this.checked)"></td>' +
+        '<td>' + dataHora(f.ultimo_impulso) + '</td>' +
+        '<td style="text-align:right">' + (f.total_impulsos || 0) + '</td>' +
+        '<td style="text-align:right"><button class="btn btn-ghost btn-sm" style="width:auto;color:var(--red)" onclick="imRemover(' + f.item_id + ')">Remover</button></td>' +
+        '</tr>';
+    }).join('');
+    document.getElementById('im-body').innerHTML = html || '<tr><td colspan="7" class="loading">A fila está vazia. Adicione produtos abaixo.</td></tr>';
+  }
+
+  window.imAlterar = async function (itemId, campo, valor) {
+    var linha = { item_id: itemId }; linha[campo] = valor;
+    if (campo === 'fixo' && valor) {
+      var fixos = ((im && im.fila) || []).filter(function (f) { return f.fixo && String(f.item_id) !== String(itemId); }).length;
+      if (fixos >= 5) { toast('Já existem 5 fixos — não sobraria vaga para o rodízio.', 'error'); imLoad(); return; }
+    }
+    var d = await chamar({ action: 'salvar_fila', linhas: [linha] }, true);
+    if (d) { toast('Fila atualizada.'); imLoad(); } else imLoad();
+  };
+
+  window.imRemover = async function (itemId) {
+    var f = ((im && im.fila) || []).find(function (x) { return String(x.item_id) === String(itemId); });
+    if (!confirm('Tirar "' + ((f && f.nome) || itemId) + '" da fila de impulsionamento?')) return;
+    var d = await chamar({ action: 'salvar_fila', remover: [itemId] }, true);
+    if (d) { toast('Produto removido da fila.'); imLoad(); }
+  };
+
+  window.imRodar = async function () {
+    var btn = document.getElementById('im-btn-rodar');
+    btn.disabled = true; btn.textContent = 'Impulsionando...';
+    var d = await chamar({ action: 'rodar' }, true);
+    btn.disabled = false; btn.textContent = '⚡ Ocupar vagas livres agora';
+    if (!d) return;
+    if (d.erro) toast('Shopee: ' + (d.mensagem || d.erro), 'error');
+    else if (!d.vagas) toast('As 5 vagas já estão em uso.');
+    else toast((d.ok || []).length + ' produto(s) impulsionado(s).' + ((d.falhas || []).length ? ' ' + d.falhas.length + ' recusado(s).' : ''));
+    imLoad();
+  };
+
+  async function carregarProdutos() {
+    if (imProdutos) return imProdutos;
+    var desde = new Date(Date.now() - 90 * 86400000).toISOString().slice(0, 10);
+    var mapa = {};
+    for (var de = 0; de < 20000; de += 1000) {
+      var r = await sb.from('shopee_order_items').select('item_id,item_name,quantidade').gte('data', desde).range(de, de + 999);
+      if (r.error || !r.data || !r.data.length) break;
+      r.data.forEach(function (x) { var k = String(x.item_id); if (!mapa[k]) mapa[k] = { item_id: x.item_id, nome: x.item_name, qtd: 0 }; mapa[k].qtd += Number(x.quantidade) || 0; });
+      if (r.data.length < 1000) break;
+    }
+    imProdutos = Object.keys(mapa).map(function (k) { return mapa[k]; }).sort(function (a, b) { return b.qtd - a.qtd; });
+    return imProdutos;
+  }
+
+  var buscaSeq = 0;
+  window.imBuscar = async function () {
+    var q = (document.getElementById('im-busca').value || '').trim();
+    var box = document.getElementById('im-resultados');
+    var seq = ++buscaSeq;
+    if (q.length < 2) { box.innerHTML = ''; return; }
+    var naFila = {}; ((im && im.fila) || []).forEach(function (f) { naFila[String(f.item_id)] = true; });
+    var lista = [];
+    if (/^\d{6,}$/.test(q)) {
+      lista = [{ item_id: q, nome: 'Anúncio ' + q, qtd: null }];
+    } else {
+      box.innerHTML = '<div class="loading">Buscando...</div>';
+      var prods = await carregarProdutos();
+      if (seq !== buscaSeq) return;
+      var termos = q.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/\s+/);
+      lista = prods.filter(function (p) { var n = (p.nome || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); return termos.every(function (t) { return n.indexOf(t) > -1; }); }).slice(0, 10);
+    }
+    if (!lista.length) { box.innerHTML = '<div style="font-size:12.5px;color:var(--text2)">Nenhum produto encontrado. Se ele ainda não vendeu, cole o código do anúncio.</div>'; return; }
+    box.innerHTML = lista.map(function (p) {
+      var ja = naFila[String(p.item_id)];
+      return '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--border)">' +
+        '<div><div style="font-size:13px">' + esc(nomeCurto(p.nome)) + '</div><div style="font-size:11px;color:var(--text2)">' + esc(p.item_id) + (p.qtd != null ? ' · ' + p.qtd + ' vendidos em 90 dias' : '') + '</div></div>' +
+        (ja ? '<span class="badge badge-green">Já está na fila</span>' : '<button class="btn btn-primary btn-sm" style="width:auto;margin-top:0" onclick="imAdicionar(\'' + esc(p.item_id) + '\')">+ Adicionar</button>') +
+        '</div>';
+    }).join('');
+  };
+
+  window.imAdicionar = async function (itemId) {
+    var p = (imProdutos || []).find(function (x) { return String(x.item_id) === String(itemId); });
+    var nome = p ? p.nome : null;
+    if (!nome) { nome = prompt('Nome para identificar este anúncio na fila:', 'Anúncio ' + itemId); if (nome === null) return; }
+    var maxPri = Math.max.apply(null, [0].concat(((im && im.fila) || []).map(function (f) { return Number(f.prioridade) || 0; })));
+    var d = await chamar({ action: 'salvar_fila', linhas: [{ item_id: itemId, nome: nome, fixo: false, ativo: true, prioridade: maxPri + 10 }] }, true);
+    if (d) { toast('Adicionado à fila.'); document.getElementById('im-busca').value = ''; document.getElementById('im-resultados').innerHTML = ''; imLoad(); }
+  };
 })();
 </script>
 
