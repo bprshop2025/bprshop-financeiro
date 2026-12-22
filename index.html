@@ -434,6 +434,65 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--b
 .nav-group-items { overflow: hidden; }
 .nav-group.closed .nav-group-items { display: none; }
 .nav-group.closed.has-active .nav-group-head { color: var(--blue); }
+
+/* ===== Tela Hoje (etapa 3) ===== */
+.hj-top { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 1.25rem; }
+.hj-data { font-size: 13px; color: var(--text2); margin-bottom: 2px; }
+.hj-data::first-letter { text-transform: uppercase; }
+.hj-periodos { display: flex; gap: 6px; flex-wrap: wrap; }
+.hj-per { font-family: inherit; font-size: 13px; font-weight: 600; padding: 8px 14px; border-radius: 10px; border: 1px solid var(--border2); background: #fff; color: var(--navy); cursor: pointer; transition: all .15s; }
+.hj-per:hover { border-color: var(--blue); color: var(--blue); }
+.hj-per.on { background: var(--blue); border-color: var(--blue); color: #fff; box-shadow: 0 4px 12px rgba(10,95,216,.25); }
+.hj-kpis { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 14px; margin-bottom: 14px; }
+.hj-kpi { background: #fff; border: 1px solid var(--border); border-radius: 16px; padding: 16px 18px 14px; position: relative; overflow: hidden; box-shadow: 0 1px 2px rgba(11,27,61,.04); }
+.hj-kpi-label { font-size: 11px; font-weight: 600; letter-spacing: .8px; text-transform: uppercase; color: var(--text2); }
+.hj-kpi-val { font-family: 'Montserrat', sans-serif; font-style: italic; font-weight: 800; font-size: 28px; color: var(--navy); margin: 6px 0 4px; letter-spacing: -.3px; white-space: nowrap; }
+.hj-kpi-sub { font-size: 12px; font-weight: 600; color: var(--text2); }
+.hj-kpi-sub.up { color: #15803d; } .hj-kpi-sub.down { color: #dc2626; } .hj-kpi-sub.warn { color: #c2410c; }
+.hj-spark { position: absolute; right: 16px; top: 16px; width: 90px; height: 28px; }
+.hj-kpi-val { padding-right: 0; }
+.hj-grid { display: grid; grid-template-columns: minmax(0,1.6fr) minmax(0,1fr); gap: 14px; margin-bottom: 14px; }
+.hj-card { border-radius: 16px; padding: 18px 20px; display: flex; flex-direction: column; }
+.hj-card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
+.hj-card-title { font-size: 16px; font-weight: 700; color: var(--navy); }
+.hj-tag { font-size: 10px; font-weight: 700; color: var(--blue); background: #EAF1FC; border-radius: 6px; padding: 2px 6px; margin-left: 6px; vertical-align: middle; }
+.hj-link { font-size: 12.5px; font-weight: 600; color: var(--blue); }
+.hj-legenda { display: flex; gap: 14px; font-size: 12px; color: var(--text2); }
+.hj-legenda i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 5px; vertical-align: 0; }
+.hj-chart { display: flex; align-items: flex-end; gap: 6px; flex: 1; min-height: 230px; padding-top: 8px; }
+.hj-col { flex: 1; display: flex; flex-direction: column; align-items: center; height: 100%; min-width: 0; cursor: default; }
+.hj-stack { flex: 1; width: 100%; display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; }
+.hj-stack > div { width: 100%; border-radius: 3px; min-height: 0; }
+.hj-stack > div:first-child { border-radius: 6px 6px 3px 3px; }
+.hj-col-lbl { font-size: 11px; color: var(--text2); margin-top: 8px; white-space: nowrap; }
+.hj-col-val { font-size: 10.5px; color: var(--text3); margin-bottom: 4px; font-family: 'DM Mono', monospace; white-space: nowrap; }
+.hj-col.hoje .hj-col-lbl { color: var(--blue); font-weight: 700; }
+.hj-at { display: flex; align-items: center; gap: 12px; background: #F6F9FE; border: 1px solid var(--border); border-radius: 12px; padding: 11px 12px; margin-bottom: 8px; cursor: pointer; transition: all .15s; }
+.hj-at:hover { border-color: rgba(10,95,216,.35); background: #EEF4FD; }
+.hj-at-n { min-width: 34px; height: 34px; border-radius: 9px; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 14px; background: #FFEDD5; color: #C2410C; }
+.hj-at-n.azul { background: #DBEAFE; color: var(--blue); }
+.hj-at-txt { flex: 1; font-size: 13px; color: var(--navy); line-height: 1.35; }
+.hj-at-seta { color: var(--text3); font-size: 16px; }
+.hj-ok { font-size: 13px; color: #15803d; background: #F0FDF4; border-radius: 12px; padding: 14px; text-align: center; font-weight: 600; }
+.hj-tab { width: 100%; border-collapse: collapse; font-size: 13px; }
+.hj-tab th { text-align: left; font-size: 10.5px; font-weight: 700; letter-spacing: .8px; text-transform: uppercase; color: var(--text2); padding: 0 6px 8px; border-bottom: 1px solid var(--border); }
+.hj-tab td { padding: 10px 6px; border-bottom: 1px solid var(--border); color: var(--navy); }
+.hj-tab tr:last-child td { border-bottom: none; }
+.hj-tab .num { text-align: right; font-family: 'DM Mono', monospace; }
+.hj-pill { display: inline-block; font-size: 11px; font-weight: 700; border-radius: 20px; padding: 2px 8px; background: #DBEAFE; color: var(--blue); }
+.hj-pill.neg { background: #FEE2E2; color: #dc2626; }
+.hj-auto { background: var(--navy); border-radius: 16px; padding: 18px 20px; display: flex; flex-direction: column; color: #fff; }
+.hj-auto-linha { display: flex; align-items: center; gap: 10px; padding: 7px 0; font-size: 13px; }
+.hj-auto-linha span:nth-child(2) { flex: 1; }
+.hj-auto-linha small { font-size: 11.5px; color: #9fb3d9; text-align: right; }
+.hj-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; background: #22c55e; box-shadow: 0 0 0 3px rgba(34,197,94,.2); }
+.hj-dot.am { background: #f59e0b; box-shadow: 0 0 0 3px rgba(245,158,11,.2); }
+.hj-dot.cz { background: #64748b; box-shadow: none; }
+.hj-auto-rodape { margin-top: auto; padding-top: 12px; border-top: 1px solid rgba(255,255,255,.12); font-size: 12px; color: #9fb3d9; }
+.hj-nota { font-size: 11.5px; color: var(--text3); margin-top: 4px; }
+@media (max-width: 1100px) { .hj-kpis { grid-template-columns: repeat(2, minmax(0,1fr)); } .hj-grid { grid-template-columns: minmax(0,1fr); } }
+@media (max-width: 520px) { .hj-kpis { gap: 10px; } .hj-kpi { padding: 12px; } .hj-kpi-val { font-size: 19px; } .hj-kpi-sub { font-size: 11px; } .hj-per { padding: 7px 11px; } .hj-chart { gap: 3px; } }
+@media (max-width: 768px) { .hj-kpi-val { font-size: 22px; } .hj-spark { display: none; } .hj-chart { height: 180px; } .hj-col-val { display: none; } }
 </style>
 </head>
 <body>
@@ -479,7 +538,11 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--b
     <div class="nav-group" data-grupo="financeiro">
       <button type="button" class="nav-group-head" onclick="navToggleGrupo(this)"><span>Financeiro</span><svg class="nav-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg></button>
       <div class="nav-group-items">
-      <button class="nav-item active" onclick="showTab('dashboard',this)">
+      <button class="nav-item active" onclick="showTab('hoje',this)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/></svg>
+        Hoje
+      </button>
+      <button class="nav-item" onclick="showTab('dashboard',this)">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
         Dashboard
       </button>
@@ -603,8 +666,51 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--b
   <div id="mobile-user" style="font-size:11px;color:var(--text2)"></div>
 </div>
 
+<!-- HOJE (nova tela inicial) -->
+<section id="tab-hoje" class="section active">
+  <div class="hj-top">
+    <div>
+      <div class="hj-data" id="hj-data"></div>
+      <div class="page-title" id="hj-saudacao">Olá</div>
+    </div>
+    <div class="hj-periodos" id="hj-periodos"></div>
+  </div>
+
+  <div class="hj-kpis" id="hj-kpis"><div class="loading">Carregando...</div></div>
+
+  <div class="hj-grid">
+    <div class="card hj-card">
+      <div class="hj-card-head">
+        <div class="hj-card-title">Vendas por marketplace</div>
+        <div class="hj-legenda" id="hj-legenda"></div>
+      </div>
+      <div class="hj-chart" id="hj-chart"><div class="loading">Carregando...</div></div>
+    </div>
+    <div class="card hj-card">
+      <div class="hj-card-head"><div class="hj-card-title">Precisa da sua atenção</div></div>
+      <div id="hj-atencao"><div class="loading">Carregando...</div></div>
+    </div>
+  </div>
+
+  <div class="hj-grid">
+    <div class="card hj-card">
+      <div class="hj-card-head">
+        <div class="hj-card-title">Produtos que mais lucraram <span class="hj-tag">Shopee</span></div>
+        <a href="#" class="hj-link" onclick="hjIrPara('lucroproduto');return false">Ver Lucro por Produto</a>
+      </div>
+      <div id="hj-top"><div class="loading">Carregando...</div></div>
+    </div>
+    <div class="hj-auto">
+      <div class="hj-card-title" style="color:#fff">Automações</div>
+      <div id="hj-auto"><div class="loading" style="color:#9fb3d9">Carregando...</div></div>
+      <div class="hj-auto-rodape" id="hj-auto-rodape"></div>
+    </div>
+  </div>
+  <div class="hj-nota" id="hj-nota"></div>
+</section>
+
 <!-- DASHBOARD -->
-<section id="tab-dashboard" class="section active">
+<section id="tab-dashboard" class="section">
   <div class="page-header">
     <div>
       <div class="page-title">Dashboard</div>
@@ -1593,6 +1699,7 @@ function showTab(id, btn) {
   document.getElementById('tab-' + id).classList.add('active');
   btn.classList.add('active');
   if (typeof navMarcarGrupo === 'function') navMarcarGrupo(btn);
+  if (id === 'hoje') hjLoad();
   if (id === 'extrato') renderExtrato();
   if (id === 'repasses') renderRepasses();
   if (id === 'log') renderLog();
@@ -2873,6 +2980,275 @@ document.addEventListener("keydown", function(e) {
   }
 });
 
+// ===================== HOJE (nova tela inicial — etapa 3) =====================
+let hjPeriodo = 'hoje';
+let hjCarregando = 0;
+const HJ_PERIODOS = [
+  { id: 'hoje', label: 'Hoje' },
+  { id: '7dias', label: '7 dias' },
+  { id: '30dias', label: '30 dias' },
+  { id: 'estemes', label: 'Este mês' },
+];
+const HJ_CORES = { 'Shopee': '#0A5FD8', 'Mercado Livre': '#0B1B3D', 'TikTok Shop': '#5FD3EE' };
+
+function hjEsc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function hjMoeda(n, casas) {
+  return 'R$ ' + (Number(n) || 0).toLocaleString('pt-BR', { minimumFractionDigits: casas == null ? 0 : casas, maximumFractionDigits: casas == null ? 0 : casas });
+}
+function hjDia(iso) { const p = iso.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
+function hjHa(ts) {
+  if (!ts) return '—';
+  const min = Math.round((Date.now() - new Date(ts).getTime()) / 60000);
+  if (min < 1) return 'agora';
+  if (min < 60) return 'há ' + min + ' min';
+  const h = Math.floor(min / 60);
+  if (h < 24) return 'há ' + h + 'h' + (min % 60 ? String(min % 60).padStart(2, '0') : '');
+  return 'há ' + Math.floor(h / 24) + ' dia(s)';
+}
+function hjMin(ts) { return ts ? (Date.now() - new Date(ts).getTime()) / 60000 : Infinity; }
+
+function hjIrPara(id) {
+  const btn = document.querySelector('.nav-item[onclick*="\'' + id + '\'"]');
+  if (btn) showTab(id, btn);
+  window.scrollTo(0, 0);
+}
+
+function hjSetPeriodo(p) { hjPeriodo = p; hjLoad(); }
+
+async function hjPaginado(montar) {
+  let tudo = [], pg = 0; const PAGE = 1000;
+  while (true) {
+    const { data, error } = await montar().range(pg * PAGE, pg * PAGE + PAGE - 1);
+    if (error) throw error;
+    tudo = tudo.concat(data || []);
+    if (!data || data.length < PAGE) break;
+    pg++;
+  }
+  return tudo;
+}
+
+function hjSpark(valores, cor) {
+  const v = valores.map(x => Number(x) || 0);
+  if (v.length < 2 || !v.some(x => x)) return '';
+  const max = Math.max(...v), min = Math.min(...v), amp = (max - min) || 1;
+  const pts = v.map((x, i) => (i * 96 / (v.length - 1)).toFixed(1) + ',' + (27 - (x - min) / amp * 24).toFixed(1)).join(' ');
+  return '<svg class="hj-spark" viewBox="0 0 96 30" preserveAspectRatio="none"><polyline points="' + pts + '" fill="none" stroke="' + cor + '" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+}
+
+function hjKpi(label, valor, sub, subCls, spark) {
+  return '<div class="hj-kpi"><div class="hj-kpi-label">' + label + '</div><div class="hj-kpi-val">' + valor + '</div>' +
+    '<div class="hj-kpi-sub ' + (subCls || '') + '">' + sub + '</div>' + (spark || '') + '</div>';
+}
+
+async function hjLoad() {
+  const kpis = document.getElementById('hj-kpis');
+  if (!kpis) return;
+  const minha = ++hjCarregando;
+  const u = (typeof getUsuario === 'function') ? getUsuario() : null;
+  const hr = new Date().getHours();
+  const saud = hr < 12 ? 'Bom dia' : (hr < 18 ? 'Boa tarde' : 'Boa noite');
+  document.getElementById('hj-saudacao').textContent = saud + (u && u.nome ? ', ' + String(u.nome).split(' ')[0] : '');
+  document.getElementById('hj-data').textContent = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
+  document.getElementById('hj-periodos').innerHTML = HJ_PERIODOS.map(p =>
+    '<button class="hj-per' + (p.id === hjPeriodo ? ' on' : '') + '" onclick="hjSetPeriodo(\'' + p.id + '\')">' + p.label + '</button>').join('');
+  kpis.innerHTML = '<div class="loading" style="grid-column:1/-1">Carregando...</div>';
+  ['hj-chart', 'hj-top'].forEach(id => { document.getElementById(id).innerHTML = '<div class="loading">Carregando...</div>'; });
+
+  const { ini, fim } = lpGetRange(hjPeriodo);
+  const dIni = hjDia(ini), dFim = hjDia(fim);
+  const nDias = Math.round((dFim - dIni) / 86400000) + 1;
+  const prevIni = lpIso(lpAddDias(dIni, -nDias)), prevFim = lpIso(lpAddDias(dIni, -1));
+  const chartIni = nDias < 7 ? lpIso(lpAddDias(dFim, -6)) : ini;
+  const buscaIni = prevIni < chartIni ? prevIni : chartIni;
+
+  // atenção e automações carregam em paralelo, sem depender das vendas
+  hjCarregarAtencao();
+
+  try {
+    const [vendas, ads] = await Promise.all([
+      hjPaginado(() => sb.from('extrato_marketplace').select('data,marketplace,venda,order_sn')
+        .eq('tipo', 'venda').neq('status', 'cancelado').gte('data', buscaIni).lte('data', fim)),
+      hjPaginado(() => sb.from('shopee_ads_performance').select('data,item_id,expense').gte('data', buscaIni).lte('data', fim)),
+    ]);
+    if (minha !== hjCarregando) return;
+
+    const noPeriodo = r => r.data >= ini && r.data <= fim;
+    let fat = 0, fatPrev = 0, fatShopee = 0, pedidos = 0;
+    const porDia = {}, porDiaShopee = {}, adsDia = {};
+    vendas.forEach(r => {
+      const v = Number(r.venda) || 0;
+      if (noPeriodo(r)) { fat += v; pedidos++; if (r.marketplace === 'Shopee') fatShopee += v; }
+      if (r.data >= prevIni && r.data <= prevFim) fatPrev += v;
+      if (!porDia[r.data]) porDia[r.data] = {};
+      porDia[r.data][r.marketplace] = (porDia[r.data][r.marketplace] || 0) + v;
+      if (r.marketplace === 'Shopee') porDiaShopee[r.data] = (porDiaShopee[r.data] || 0) + v;
+    });
+    let adsTot = 0, adsPrev = 0;
+    const adsItemPeriodo = {};
+    ads.forEach(r => {
+      const e = Number(r.expense) || 0;
+      if (noPeriodo(r)) { adsTot += e; adsItemPeriodo[String(r.item_id)] = (adsItemPeriodo[String(r.item_id)] || 0) + e; }
+      if (r.data >= prevIni && r.data <= prevFim) adsPrev += e;
+      adsDia[r.data] = (adsDia[r.data] || 0) + e;
+    });
+
+    // dias do gráfico
+    const dias = [];
+    for (let d = hjDia(chartIni); d <= dFim; d = lpAddDias(d, 1)) dias.push(lpIso(d));
+    const fatSerie = dias.map(d => Object.values(porDia[d] || {}).reduce((a, b) => a + b, 0));
+    const adsPctSerie = dias.map(d => porDiaShopee[d] ? (adsDia[d] || 0) / porDiaShopee[d] * 100 : 0);
+
+    const varPct = fatPrev > 0 ? (fat - fatPrev) / fatPrev * 100 : null;
+    const nomePrev = hjPeriodo === 'hoje' ? 'ontem' : 'período anterior';
+    const subFat = varPct == null ? pedidos + ' pedido(s)' :
+      (varPct >= 0 ? '▲ ' : '▼ ') + Math.abs(varPct).toFixed(0) + '% vs. ' + nomePrev + ' · ' + pedidos + ' pedidos';
+    const adsPct = fatShopee > 0 ? adsTot / fatShopee * 100 : 0;
+
+    // lucro: usa o mesmo cálculo da aba Lucro por Produto (Shopee)
+    let lucro = null, fatLucro = 0, lista = [], semVinculo = 0;
+    const guardaPer = lpPeriodoAtual;
+    try {
+      lpCache = null;
+      lpPeriodoAtual = hjPeriodo;
+      await lpLoad();
+    } finally { lpPeriodoAtual = guardaPer; if (!lpCache) lpCache = { produtos: [] }; }
+    if (minha !== hjCarregando) return;
+    if (lpCache && lpCache.produtos) {
+      lucro = 0;
+      lista = lpCache.produtos.map(g => {
+        const adsI = adsItemPeriodo[String(g.item_id)] || 0;
+        const l = g.faturamento - g.taxas - g.custo - adsI - g.imposto - g.embalagem;
+        lucro += l; fatLucro += g.faturamento;
+        if (!g.vinculado) semVinculo++;
+        return { nome: g.nome, qtd: g.qtd, lucro: l, margem: g.faturamento > 0 ? l / g.faturamento * 100 : 0, vinculado: g.vinculado };
+      }).sort((a, b) => b.lucro - a.lucro);
+    }
+    const margem = lucro != null && fatLucro > 0 ? lucro / fatLucro * 100 : null;
+    window._hjSemVinculo = semVinculo;
+
+    kpis.innerHTML =
+      hjKpi('Faturamento', hjMoeda(fat), subFat, varPct == null ? '' : (varPct >= 0 ? 'up' : 'down'), hjSpark(fatSerie, '#0A5FD8')) +
+      hjKpi('Lucro <span class="hj-tag">Shopee</span>', lucro == null ? '—' : hjMoeda(lucro), lucro == null ? 'não foi possível calcular' : 'depois de taxas, custo, ADS, imposto e embalagem', lucro != null && lucro < 0 ? 'down' : '') +
+      hjKpi('Margem <span class="hj-tag">Shopee</span>', margem == null ? '—' : margem.toFixed(1).replace('.', ',') + '%', semVinculo ? '⚠ ' + semVinculo + ' produto(s) sem custo vinculado' : 'lucro ÷ faturamento', semVinculo ? 'warn' : '') +
+      hjKpi('ADS / faturamento', adsPct.toFixed(1).replace('.', ',') + '%', 'Meta: até 5% · gasto ' + hjMoeda(adsTot), adsPct > 5 ? 'warn' : 'up', hjSpark(adsPctSerie, adsPct > 5 ? '#ea580c' : '#16a34a'));
+
+    hjRenderChart(dias, porDia, fim);
+    hjRenderTop(lista);
+    document.getElementById('hj-nota').textContent = 'Faturamento: todas as lojas, sem pedidos cancelados. Lucro e margem: só Shopee, com o mesmo cálculo da aba Lucro por Produto.';
+    hjCarregarAtencao(true);
+  } catch (e) {
+    if (minha !== hjCarregando) return;
+    kpis.innerHTML = '<div class="empty" style="grid-column:1/-1">Erro ao carregar: ' + hjEsc(e.message || e) + '</div>';
+  }
+}
+
+function hjRenderChart(dias, porDia, hojeIso) {
+  const mkts = ['Shopee', 'Mercado Livre', 'TikTok Shop'].filter(m => dias.some(d => (porDia[d] || {})[m]));
+  document.getElementById('hj-legenda').innerHTML = mkts.map(m => '<span><i style="background:' + HJ_CORES[m] + '"></i>' + m + '</span>').join('');
+  const totais = dias.map(d => mkts.reduce((a, m) => a + ((porDia[d] || {})[m] || 0), 0));
+  const max = Math.max(1, ...totais);
+  const muitos = dias.length > 10;
+  const semana = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+  document.getElementById('hj-chart').innerHTML = dias.map((d, i) => {
+    const dt = hjDia(d);
+    const lbl = muitos ? String(dt.getDate()) : semana[dt.getDay()];
+    const mostraLbl = !muitos || i % 3 === 0 || d === hojeIso;
+    const partes = mkts.slice().reverse().map(m => {
+      const v = (porDia[d] || {})[m] || 0;
+      return v ? '<div style="height:' + (v / max * 100).toFixed(2) + '%;background:' + HJ_CORES[m] + '"></div>' : '';
+    }).join('');
+    const tip = dt.toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' }) + ' — ' + hjMoeda(totais[i], 2) +
+      mkts.map(m => '\n' + m + ': ' + hjMoeda((porDia[d] || {})[m] || 0, 2)).join('');
+    return '<div class="hj-col' + (d === hojeIso ? ' hoje' : '') + '" title="' + hjEsc(tip) + '">' +
+      (muitos ? '' : '<div class="hj-col-val">' + (totais[i] ? hjMoeda(totais[i]) : '') + '</div>') +
+      '<div class="hj-stack">' + partes + '</div><div class="hj-col-lbl">' + (mostraLbl ? lbl : '&nbsp;') + '</div></div>';
+  }).join('');
+}
+
+function hjRenderTop(lista) {
+  const el = document.getElementById('hj-top');
+  if (!lista.length) { el.innerHTML = '<div class="empty">Nenhuma venda da Shopee nesse período.</div>'; return; }
+  el.innerHTML = '<table class="hj-tab"><thead><tr><th>Produto</th><th class="num">Vendas</th><th class="num">Lucro</th><th class="num">Margem</th></tr></thead><tbody>' +
+    lista.slice(0, 6).map(p => '<tr><td>' + hjEsc(p.nome) + (p.vinculado ? '' : ' <span style="font-size:10px;color:#d97706">(sem custo)</span>') + '</td>' +
+      '<td class="num">' + p.qtd + '</td><td class="num" style="color:' + (p.lucro >= 0 ? '#15803d' : '#dc2626') + '">' + hjMoeda(p.lucro, 2) + '</td>' +
+      '<td class="num"><span class="hj-pill' + (p.lucro < 0 ? ' neg' : '') + '">' + p.margem.toFixed(0) + '%</span></td></tr>').join('') +
+    '</tbody></table>';
+}
+
+// ---- Precisa da sua atenção + Automações ----
+let hjAtencaoCache = null;
+async function hjCarregarAtencao(soRender) {
+  if (soRender && hjAtencaoCache) { hjRenderAtencao(); return; }
+  if (soRender) return;
+  hjAtencaoCache = null;
+  const contar = st => sb.from('shopee_avaliacoes').select('comment_id', { count: 'exact', head: true }).eq('status', st);
+  const pin = sessionStorage.getItem('bpr_av_pin');
+  const post = (fn, body) => fetch(SUPABASE_URL + '/functions/v1/' + fn, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + SUPABASE_KEY, 'apikey': SUPABASE_KEY },
+    body: JSON.stringify(body),
+  }).then(r => r.json()).catch(() => null);
+  const seguro = p => Promise.resolve(p).catch(() => null);
+  const [avAprovar, avErro, estoque, ultVenda, ultAv, fila, chat, ofertas] = await Promise.all([
+    seguro(contar('aguardando_aprovacao')),
+    seguro(contar('erro')),
+    seguro(sb.from('estoque').select('nome,quantidade,estoque_minimo').eq('ativo', true)),
+    seguro(sb.from('extrato_marketplace').select('updated_at').order('updated_at', { ascending: false }).limit(1)),
+    seguro(sb.from('shopee_avaliacoes').select('updated_at').order('updated_at', { ascending: false }).limit(1)),
+    seguro(sb.from('shopee_boost_fila').select('ativo,ultimo_impulso')),
+    pin ? post('shopee-chat', { action: 'status', pin }) : Promise.resolve(null),
+    post('shopee-ofertas', { action: 'painel', dias: 14 }),
+  ]);
+  const baixo = ((estoque && estoque.data) || []).filter(e => e.estoque_minimo != null && Number(e.quantidade) <= Number(e.estoque_minimo));
+  let livres = null, ofertaAte = null;
+  if (ofertas && ofertas.agora) {
+    const lim = ofertas.agora + 14 * 86400;
+    livres = (ofertas.horarios_livres || []).filter(h => Number(h.start_time) < lim).length;
+    const fut = (ofertas.ofertas || []).filter(o => Number(o.end_time) > ofertas.agora).sort((a, b) => a.start_time - b.start_time);
+    if (fut.length) ofertaAte = Number(fut[fut.length - 1].start_time);
+  }
+  const filaD = (fila && fila.data) || [];
+  const ultImp = filaD.map(f => f.ultimo_impulso).filter(Boolean).sort().pop() || null;
+  hjAtencaoCache = {
+    avAprovar: avAprovar ? avAprovar.count || 0 : null,
+    avErro: avErro ? avErro.count || 0 : 0,
+    baixo,
+    chatOk: !!(chat && chat.ok), chatAprovar: chat && chat.ok ? ((chat.contagens || {}).aguardando_aprovacao || 0) : null,
+    livres, ofertaAte,
+    ultVenda: ultVenda && ultVenda.data && ultVenda.data[0] ? ultVenda.data[0].updated_at : null,
+    ultAv: ultAv && ultAv.data && ultAv.data[0] ? ultAv.data[0].updated_at : null,
+    ultImp, filaAtivos: filaD.filter(f => f.ativo).length,
+  };
+  hjRenderAtencao();
+}
+
+function hjRenderAtencao() {
+  const c = hjAtencaoCache; if (!c) return;
+  const itens = [];
+  const add = (n, txt, aba, azul) => itens.push('<div class="hj-at" onclick="hjIrPara(\'' + aba + '\')"><div class="hj-at-n' + (azul ? ' azul' : '') + '">' + n + '</div><div class="hj-at-txt">' + txt + '</div><div class="hj-at-seta">›</div></div>');
+  if (c.avAprovar) add(c.avAprovar, 'Avaliações aguardando sua aprovação', 'avaliacoes');
+  if (c.avErro) add(c.avErro, 'Avaliações com erro ao publicar', 'avaliacoes');
+  if (c.chatAprovar) add(c.chatAprovar, 'Chats da Shopee aguardando sua aprovação', 'chat');
+  if (c.livres) add(c.livres, 'Horários sem oferta relâmpago nos próximos 14 dias', 'ofertas', true);
+  if (c.baixo.length) add(c.baixo.length, 'Produto(s) com estoque no mínimo ou abaixo', 'estoque');
+  if (window._hjSemVinculo) add(window._hjSemVinculo, 'Produto(s) vendidos sem custo vinculado (o lucro fica incompleto)', 'precificacao', true);
+  let html = itens.length ? itens.join('') : '<div class="hj-ok">✓ Tudo em dia por aqui</div>';
+  if (!c.chatOk) html += '<div style="font-size:11.5px;color:var(--text3);margin-top:6px">O chat aparece aqui depois que você digitar a senha de aprovação (aba Chat ou Avaliações).</div>';
+  document.getElementById('hj-atencao').innerHTML = html;
+
+  const linha = (estado, nome, info) => '<div class="hj-auto-linha"><span class="hj-dot ' + estado + '"></span><span>' + nome + '</span><small>' + info + '</small></div>';
+  const mV = hjMin(c.ultVenda), mA = hjMin(c.ultAv), mI = hjMin(c.ultImp);
+  const linhas = [
+    linha(mV <= 30 ? '' : 'am', 'Vendas Shopee e Mercado Livre', 'atualizado ' + hjHa(c.ultVenda)),
+    linha(mA <= 180 ? '' : 'am', 'Respostas de avaliações', 'última ' + hjHa(c.ultAv)),
+    linha(c.chatOk ? '' : 'cz', 'Chat da Shopee', c.chatOk ? 'ligado' : 'precisa da senha'),
+    linha(mI <= 300 ? '' : 'am', 'Impulsionamento', c.filaAtivos + ' na fila · ' + hjHa(c.ultImp)),
+    linha(c.ofertaAte == null ? 'am' : (c.livres ? 'am' : ''), 'Ofertas relâmpago', c.ofertaAte ? 'agendadas até ' + new Date(c.ofertaAte * 1000).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) : 'sem ofertas futuras'),
+  ];
+  document.getElementById('hj-auto').innerHTML = linhas.join('');
+  const alertas = (mV > 30) + (mA > 180) + (mI > 300) + (c.ofertaAte == null || !!c.livres);
+  document.getElementById('hj-auto-rodape').textContent = alertas ? alertas + ' ponto(s) para conferir' : 'Tudo rodando normalmente';
+}
+
 // ===================== LUCRO POR PRODUTO (SHOPEE) =====================
 let lpPeriodoAtual = 'hoje';
 let lpCache = { produtos: [] };
@@ -3232,6 +3608,7 @@ document.getElementById('r-drep').value = `${today.getFullYear()}-${pad(today.ge
 document.getElementById('selMes').value = today.getMonth();
 
 renderUserInfo();
+setTimeout(function () { if (typeof hjLoad === 'function') hjLoad(); }, 0);
 Promise.all([render(), loadContas()]).then(() => {
   renderContas();
 }).catch(e => {
